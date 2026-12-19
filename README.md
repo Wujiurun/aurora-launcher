@@ -213,7 +213,7 @@ build/                  图标与安装器自定义脚本
 
 ## 开源许可与合规
 
-本项目自身以 **MIT** 发布，不公开发行。发给同学时属于「分发」，第三方组件的协议义务必须履行，所以：
+本项目自身以 **GNU General Public License v3.0**（GPL-3.0-only）发布，源码仓库：https://github.com/Wujiurun/aurora-launcher ，协议原文见仓库根目录 `LICENSE`。再分发或修改后分发须遵守 GPLv3；第三方组件的协议义务同样必须履行：
 
 - `npm run licenses` 扫描生产依赖，把每个包的协议原文复制到 `LICENSES/<包名>@<版本>/`，并生成 `LICENSES/manifest.json` 与 `LICENSES/THIRD-PARTY.md`。
 - 安装包会带上整个 `LICENSES/` 目录（`build.files` 里已配置），分发时协议原文随包走。

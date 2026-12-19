@@ -8,7 +8,7 @@
     "name": "Aurora Launcher Contributors",
     "email": "aurora-launcher@users.noreply.github.com"
   },
-  "license": "MIT",
+  "license": "GPL-3.0-only",
   "private": true,
   "scripts": {
     "start": "electron .",
