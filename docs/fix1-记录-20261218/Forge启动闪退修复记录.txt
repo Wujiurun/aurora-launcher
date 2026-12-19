@@ -1,0 +1,51 @@
+Forge 1.20.1 启动退出码 1 修复记录
+====================================
+
+日期：2026-12-18
+现象：整合包 惊变100天-蒸汽重制版-1.0.4 启动后约 55 秒退出，退出码 1，没有 crash-reports。
+
+一、直接错误
+------------
+instances\jingbian-steam\logs\latest.log 最后停在：
+  java.lang.module.ResolutionException:
+  Modules minecraft and _1._20._1 export package net.minecraft.data to module starterkit
+
+后续不同测试中目标模块还会变成 modernfix、wrench_wrapper，说明不是某个 Mod 的单独问题。
+
+二、根因
+--------
+启动器 buildClasspath() 在 Forge 版本下把继承来的原版客户端 jar（versions\1.20.1\1.20.1.jar）
+也加进了 -cp。Forge/FML 自己会通过 -DlibraryDirectory 使用
+  client-1.20.1-...-srg.jar + client-1.20.1-...-extra.jar + forge-1.20.1-...-client.jar
+拼出 minecraft 模块；-cp 上的原版 jar 又被当成自动模块 _1._20._1。
+两个模块都导出 net.minecraft.data，任何自动模块（starterkit/modernfix/wrench_wrapper…）
+读取两者时就会触发 JPMS 的 split package 解析失败。这是启动器 classpath 问题，不是整合包/Mod 冲突。
+
+三、定位过程
+------------
+1. 禁用 starterkit 启动 -> 仍然退出，目标模块变为 modernfix；
+2. 禁用 koremods + Somnia 启动 -> 仍然退出，目标模块变为 wrench_wrapper；
+3. 保留全部 148 个 Mod，仅从 -cp 移除 versions\1.20.1\1.20.1.jar -> 启动成功进入加载流程，
+   持续运行 120 秒未再出现模块异常（测试结束主动结束进程）。
+   测试输出：E:\mine\test-no-vanilla.out.log（Render thread 正常启动，只有模型缺失等普通 WARN）。
+
+四、修复
+--------
+文件：src/main/launcher/launch.js
+- 新增 usesFmlModuleLoader()，识别 Forge/NeoForge 的 -DlibraryDirectory / -DignoreList；
+- buildClasspath() 在 FML 启动且 clientJarId 来自继承版本时，跳过原版客户端 jar，
+  同时跳过 libraries 中指向同一个原版 jar 的重复条目；
+- 原版启动、Fabric、旧版 Forge（无 FML 模块系统）不受影响；
+- test/core.test.js 新增 FML classpath 回归测试。
+
+五、验证
+--------
+- 真实解析 1.20.1-forge-47.4.13：classpath 93 项，不含 versions\1.20.1\1.20.1.jar，含 fmlloader；
+- 148 个 Mod 全开、原版 jar 从 -cp 移除后：正常启动运行 120 秒；
+- 全量测试：206 项 / 206 全部通过；
+- 新构建已更新本机安装版；U 盘重新插上后会同步到 G:\ 根目录、release 根目录和修复一。
+
+六、其它
+--------
+- 没有删除、禁用或替换任何 Mod，实例仍是 148 个 Mod / 10 光影 / 2 资源包；
+- G:\整合包\整合包\惊变100天-蒸汽重制版-1.0.4-完整整合包.zip 是完整环境导出，内容不受本次启动器修复影响。

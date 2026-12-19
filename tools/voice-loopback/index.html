@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>语音回环</title>
+<style>
+  body { background: #0e1116; color: #dfe6f1; font: 14px/1.6 system-ui, sans-serif; padding: 18px; }
+  h1 { font-size: 16px; margin: 0 0 10px; }
+  .row { margin: 4px 0; }
+  b { color: #7ee0b0; }
+</style>
+</head>
+<body>
+<h1 id="title">语音回环</h1>
+<div class="row">角色：<b id="role">-</b></div>
+<div class="row">状态：<b id="state">启动中</b></div>
+<div class="row">编码帧：<b id="enc">0</b> ｜ 收到帧：<b id="recv">0</b> ｜ 解码帧：<b id="dec">0</b></div>
+<div class="row">接收 RMS：<b id="rms">-</b> ｜ 峰值：<b id="peak">-</b></div>
+<script type="module" src="./loopback-client.js"></script>
+</body>
+</html>

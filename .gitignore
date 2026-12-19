@@ -1,0 +1,12 @@
+node_modules/
+release/
+release-*/
+.vmlab/
+.minecraft/
+data/
+reports/
+状态.md
+.agents/
+.dsh/
+.idea/
+.src-backup-*/

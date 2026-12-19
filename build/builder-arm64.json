@@ -1,0 +1,25 @@
+{
+  "appId": "cn.aurora.mclauncher",
+  "productName": "极光启动器",
+  "directories": {
+    "output": "release-arm64"
+  },
+  "files": [
+    "src/**/*",
+    "LICENSES/**/*",
+    "package.json"
+  ],
+  "asar": true,
+  "win": {
+    "target": [
+      {
+        "target": "portable",
+        "arch": ["arm64"]
+      }
+    ],
+    "icon": "build/icon.ico"
+  },
+  "portable": {
+    "artifactName": "AuroraLauncher-1.0.0-portable-arm64.exe"
+  }
+}

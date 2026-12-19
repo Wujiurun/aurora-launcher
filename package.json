@@ -1,0 +1,164 @@
+{
+  "name": "aurora-mc-launcher",
+  "productName": "极光启动器",
+  "version": "1.0.0",
+  "description": "Aurora Launcher —— 一个能下载、能启动、能联机、能语音的 Minecraft Java 版启动器",
+  "main": "src/main/index.js",
+  "author": {
+    "name": "Aurora Launcher Contributors",
+    "email": "aurora-launcher@users.noreply.github.com"
+  },
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --dev",
+    "test": "node --test test/",
+    "licenses": "node tools/gen-licenses.js",
+    "pack": "electron-builder --dir",
+    "dist": "electron-builder --win nsis",
+    "dist:portable": "electron-builder --win portable",
+    "dist:all": "electron-builder --win nsis portable",
+    "dist:linux": "electron-builder --linux AppImage deb",
+    "dist:linux:dir": "electron-builder --linux dir"
+  },
+  "dependencies": {
+    "adm-zip": "^0.5.16",
+    "ws": "^8.18.3"
+  },
+  "devDependencies": {
+    "electron": "^44.6.0",
+    "electron-builder": "^26.15.3"
+  },
+  "build": {
+    "appId": "cn.aurora.mclauncher",
+    "productName": "极光启动器",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "src/**/*",
+      "LICENSES/**/*",
+      "build/icon.png",
+      "package.json"
+    ],
+    "asar": true,
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "extraResources": [
+        {
+          "from": "tools/aria2/aria2c.exe",
+          "to": "app.asar.unpacked/tools/aria2/aria2c.exe"
+        },
+        {
+          "from": "tools/aria2/COPYING",
+          "to": "app.asar.unpacked/tools/aria2/COPYING"
+        },
+        {
+          "from": "tools/zerotier/ZeroTierOne.msi",
+          "to": "app.asar.unpacked/tools/zerotier/ZeroTierOne.msi"
+        },
+        {
+          "from": "tools/tailscale/tailscale-setup.exe",
+          "to": "app.asar.unpacked/tools/tailscale/tailscale-setup.exe"
+        },
+        {
+          "from": "tools/easytier",
+          "to": "app.asar.unpacked/tools/easytier"
+        },
+        {
+          "from": "tools/terracotta/terracotta.exe",
+          "to": "app.asar.unpacked/tools/terracotta/terracotta.exe"
+        },
+        {
+          "from": "tools/terracotta/VCRUNTIME140.DLL",
+          "to": "app.asar.unpacked/tools/terracotta/VCRUNTIME140.DLL"
+        },
+        {
+          "from": "tools/terracotta/LICENSE",
+          "to": "app.asar.unpacked/tools/terracotta/LICENSE"
+        },
+        {
+          "from": "tools/terracotta/NOTICE.txt",
+          "to": "app.asar.unpacked/tools/terracotta/NOTICE.txt"
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": true,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "极光启动器",
+      "uninstallDisplayName": "极光启动器 ${version}",
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "AuroraLauncher-Setup-${version}.exe",
+      "include": "build/installer.nsh"
+    },
+    "portable": {
+      "artifactName": "AuroraLauncher-${version}-portable.exe"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Game",
+      "icon": "build/icon.png",
+      "syncDesktopName": true,
+      "extraResources": [
+        {
+          "from": "tools/zerotier/zerotier-one_1.16.2_amd64.deb",
+          "to": "app.asar.unpacked/tools/zerotier/zerotier-one_1.16.2_amd64.deb"
+        },
+        {
+          "from": "tools/tailscale/tailscale_1.106.6_amd64.deb",
+          "to": "app.asar.unpacked/tools/tailscale/tailscale_1.106.6_amd64.deb"
+        },
+        {
+          "from": "tools/easytier",
+          "to": "app.asar.unpacked/tools/easytier"
+        },
+        {
+          "from": "tools/terracotta/terracotta",
+          "to": "app.asar.unpacked/tools/terracotta/terracotta"
+        },
+        {
+          "from": "tools/terracotta/LICENSE",
+          "to": "app.asar.unpacked/tools/terracotta/LICENSE"
+        },
+        {
+          "from": "tools/terracotta/NOTICE.txt",
+          "to": "app.asar.unpacked/tools/terracotta/NOTICE.txt"
+        }
+      ]
+    },
+    "deb": {
+      "maintainer": "Aurora Launcher Contributors <aurora-launcher@users.noreply.github.com>",
+      "depends": [
+        "libgtk-3-0",
+        "libnss3",
+        "libasound2",
+        "libgbm1"
+      ]
+    }
+  },
+  "homepage": "https://github.com/aurora-launcher/aurora-launcher",
+  "desktopName": "aurora-launcher.desktop"
+}

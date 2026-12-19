@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <title>面板 · 极光启动器</title>
+    <link rel="stylesheet" href="./css/panel.css" />
+  </head>
+  <body class="pnl-body">
+    <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+      <symbol id="i-minimize" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h4"/></symbol>
+      <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 6.7"/><path d="M20 4v7h-7"/></symbol>
+      <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></symbol>
+      <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9" y="9" width="6" height="6"/></symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></symbol>
+    </svg>
+
+    <header class="pnl-head" id="pnl-head">
+      <span class="pnl-dot"></span>
+      <span class="pnl-title" id="pnl-title">面板</span>
+      <span class="pnl-kind" id="pnl-kind">PANEL</span>
+      <span class="pnl-spacer"></span>
+      <button class="pnl-btn" id="pnl-extra" hidden></button>
+      <button class="pnl-btn" id="pnl-refresh" title="刷新"><svg class="icon"><use href="#i-refresh"></use></svg></button>
+      <button class="pnl-btn" id="pnl-min" title="最小化"><svg class="icon"><use href="#i-minimize"></use></svg></button>
+      <button class="pnl-btn pnl-close" id="pnl-close" title="关闭"><svg class="icon"><use href="#i-close"></use></svg></button>
+    </header>
+
+    <main class="pnl-body-main" id="pnl-main"></main>
+    <footer class="pnl-foot">
+      <span id="pnl-status">初始化…</span>
+      <span class="pnl-spacer"></span>
+      <span id="pnl-meta"></span>
+    </footer>
+
+    <script type="module" src="./js/panel.js"></script>
+  </body>
+</html>

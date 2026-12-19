@@ -1,0 +1,125 @@
+修复一（最新累计版）：验证记录
+================================
+
+日期：2026-12-18（累计验证；本次新增 Forge 启动 classpath 修复验证）
+
+一、全量测试
+------------
+命令（E:\mine\aurora-build-fix1）：
+node --test test/*.test.js
+
+结果：
+tests 206 / pass 206 / fail 0
+
+原先有 2 条原工程自带的 Windows 平台断言失败（测试文件和实现与原始工程逐字节一致）：
+- diagnostics.test.js：原断言要求网卡字段为数字，但 Windows 没有 /proc/net/dev，返回 rxBps:null；
+- easytier.test.js：原断言写死 tools/easytier，Windows path.join 实际是 tools\easytier。
+已将这两条断言改成跨平台写法，重新全量运行 206/206 全部通过；测试文件不打包进 app.asar，启动器程序产物未变。
+日志见 测试日志.txt。
+
+二、真实导入 1.0.4 整合包
+------------------------
+整合包：E:\整合包\惊变100天-蒸汽重制版-1.0.4.mrpack
+数据根：E:\mine\aurora-mc-launcher
+真实配置文件：C:\Users\86157\AppData\Local\AuroraLauncher\config.json
+
+结果：
+- 下载条目 132；本地校验复用 121；缺失 11（10 光影 + 1 资源包，约 27MB）走 MCIM 镜像下载；
+- override 解压 474 文件；
+- 实例最终：148 个 Mod、10 个光影、2 个资源包、原 .mrpack 副本；
+- 无 `.part` 文件，`.aurora-pack.json` 中 `localReused=121, failed=0`；
+- 已写入 `instanceGameDirs` 映射并选中 `1.20.1-forge-47.4.13`；
+- 耗时约 64 秒（真实环境；临时目录测试约 8–22 秒，受磁盘/缓存影响）；
+- 旧版启动器在 21:38 因 2 个文件（cdn.modrinth.com DNS 失败）整包回滚删除了旧半成品实例；新版重新导入成功。
+
+三、完整整合包 zip 导出/导入
+----------------------------
+单元测试覆盖（test/modpacks.test.js）：
+- exportFullZip / importFullZip 在临时环境下往返成功；
+- zip 根目录结构和一层文件夹结构可识别（findFullRoot）；
+- 大写 `.ZIP` 扩展名仍生成真正 ZIP（文件头 504b0304）；
+- zip 路径穿越/控制字符校验；
+- 导入过程使用抛错 Proxy installer，确认不调用安装器。
+上述测试全部通过。
+
+四、真实整合包导出
+------------------
+使用新版 exportFullZip 将当前 1.20.1-forge-47.4.13 完整环境导出到：
+
+G:\整合包\整合包\惊变100天-蒸汽重制版-1.0.4-完整整合包.zip
+
+导出内容：instance（148 Mod / 10 光影 / 2 资源包 / config / saves 等）、game/versions（Forge + 1.20.1 版本链）、game/libraries、game/assets、runtime（data/runtime 下 jre-17、jre-21）、pack 原 .mrpack 副本、aurora-full.json。
+
+导出结果/大小/哈希：见下方「真实整合包 zip 结果」一节。
+
+五、界面验证
+------------
+最终编译产物启动截图，退出码 0：
+- 验证截图-下载中心.png、验证截图-导入完整整合包.png（新增 zip 入口文案）
+- 验证截图-Mods管理.png / 验证截图-本机148Mods.png（显示 148 个 Mod 和导出 zip 按钮）
+- 验证截图-设置.png、验证截图-测速.png
+- 验证截图-便携版.png
+
+本机安装版更新后也实际启动截图验证，退出码 0，可见 148 个 Mod。
+
+六、本次最终审查发现并修复
+--------------------------
+- 阻塞 bug：Windows bsdtar `-a` 按扩展名猜格式且大小写敏感，`.ZIP` 会被写成 tar。已修复：archive.js 使用 `--format=zip` 并校验 `PK` 文件头；IPC 强制目标扩展名为小写 `.zip`。
+- 其它小改进：zip 导出先写 `.part` 再原子改名；临时导出目录优先放目标 zip 同盘；zip 路径校验；清理失败记录保留。
+- 之前一次审查发现并已修的：aria2 多 URI 必须 TAB 同行、路径/URL 注入校验、aria2 校验失败删除坏目标、TaskPool alternates/verifyExisting、完整环境覆盖复制、导入前完整性检查与半成品清理、导入/导出互斥、取消对话框清理等。
+
+七、替换结果
+------------
+G:\ 根目录：
+- Setup SHA-256 = 3d450816cbfb92c006e76d394d4af942d2cb1c53e5c99f8589623eec5a4889a2
+- Portable SHA-256 = 54f61f3b7c50739d0ebbfcb98093c8a7843b5d43f485b5aec8b98ee063d500b1
+
+G:\AI_Backup\ai12\release 根目录：
+- Setup / Portable / blockmap 已更新为最新版，哈希同上；Linux 的 linux-unpacked / AppImage / deb 未重编译，保持旧版。
+
+E:\mine\aurora-mc-launcher：
+- resources\app.asar SHA-256 = 1ae1ef523c4f6fea1bb67cdcaa0dad82579efd662c2ff8f0c26c0711723a595a
+- 极光启动器.exe SHA-256 = 7d68a9b033ff7277a211c21c2779cb65eac3405d07bcf0408320742c062b4faa
+- data/ 与 .minecraft/ 未动。
+
+八、真实整合包 zip 结果
+------------------------
+已使用新版 exportFullZip 完成导出：
+
+文件：
+G:\整合包\整合包\惊变100天-蒸汽重制版-1.0.4-完整整合包.zip
+
+大小：1,893,356,868 字节（约 1.76 GB）
+SHA-256：85f949d10fa60fb8ba100b2f56a9cfae71bd06fc07c5a1cf93ad65c2c9d62ca7
+耗时：约 426 秒（含复制到同盘临时目录、bsdtar 压缩）
+包含：instance（148 Mod / 10 光影 / 2 资源包 / config / saves 等）、game/versions（1.20.1-forge-47.4.13 与 1.20.1）、game/libraries、game/assets、runtime（jre-17、jre-21）、pack 原 .mrpack 副本、aurora-full.json。
+
+导出后已核对 zip 内容（tar -tf）：根目录有 aurora-full.json，含 pack/惊变100天-蒸汽重制版-1.0.4.mrpack、runtime/jre-17、runtime/jre-21 等；临时导出目录已清理。
+
+九、Forge 1.20.1 启动退出码 1 修复验证
+--------------------------------------
+错误：
+  java.lang.module.ResolutionException:
+  Modules minecraft and _1._20._1 export package net.minecraft.data to module starterkit
+
+根因：启动器 classpath 把继承来的原版 1.20.1.jar 也加进 -cp，FML 自己又用
+client-srg/client-extra/forge-client 组出 minecraft 模块，原版 jar 成为自动模块
+_1._20._1，两者重复导出包触发 JPMS 解析失败。不是 Mod 冲突。
+
+定位实验（全部 Mod 保留）：
+- 去掉 starterkit -> 仍失败，目标模块变为 modernfix；
+- 去掉 koremods + Somnia -> 仍失败，目标模块变为 wrench_wrapper；
+- 仅从 -cp 移除 versions\1.20.1\1.20.1.jar -> 148 个 Mod 全部加载，稳定运行 120 秒，
+  Render thread 正常启动（测试结束由测试脚本主动结束），期间无模块异常、无 crash-reports。
+  输出日志：E:\mine\test-no-vanilla.out.log（模型缺失等普通 WARN 忽略）。
+
+修复后核对：
+- 真实解析 1.20.1-forge-47.4.13：classpath 93 项，vanillaOnCp=false，含 fmlloader；
+- 新增 test/core.test.js 的 FML classpath 回归测试通过；
+- 全量测试 206 项 / 206 全部通过；
+- 本机安装版与新构建的 app.asar/exe 哈希一致；
+- U 盘重新插上后，G:\ 根目录、release 根目录、修复一的 Setup/Portable/app.asar/exe 均已同步到含本次修复的新版；
+- 源码修改与补丁包含 launch.js 和 core.test.js。
+
+说明：没有删除/禁用/替换任何 Mod，实例仍是 148 个 Mod / 10 光影 / 2 资源包；
+G:\整合包\整合包\惊变100天-蒸汽重制版-1.0.4-完整整合包.zip 内容不受启动器修复影响，仍然可用。

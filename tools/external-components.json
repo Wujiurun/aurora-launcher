@@ -1,0 +1,35 @@
+[
+  {
+    "name": "aria2",
+    "version": "1.37.0",
+    "license": "GPL-2.0-or-later",
+    "homepage": "https://aria2.github.io/",
+    "shipped": true,
+    "scope": "runtime",
+    "bundledPath": "tools/aria2/",
+    "licenseSource": ["build/tools/licenses/aria2-COPYING.txt"],
+    "note": "随包分发的是 aria2 官方 win-64bit 未修改二进制（aria2c.exe）。GPLv2 源码获取：https://github.com/aria2/aria2/tree/release-1.37.0 （或本目录的 COPYING 原文）。启动器以独立进程方式调用它，属于聚合（aggregate），不改变本项目自身协议；下载引擎在没有 aria2 时退回内置分片下载。"
+  },
+  {
+    "name": "ZeroTier One",
+    "version": "官方安装包（随包）",
+    "license": "BSL-1.1",
+    "homepage": "https://www.zerotier.com/",
+    "shipped": true,
+    "scope": "runtime",
+    "bundledPath": "tools/zerotier/",
+    "licenseSource": ["build/tools/licenses/zerotier-LICENSE.txt", "build/tools/licenses/zerotier-BSL-1.1.md"],
+    "note": "随包的是 ZeroTier 官方未修改安装包（ZeroTierOne.msi），由用户在启动器里手动触发安装。BUSL-1.1 是 source-available 协议，不是 OSI 开源协议；本启动器不修改、不拆分该安装包，也不把它作为服务提供，只在用户本机安装以用于个人联机。"
+  },
+  {
+    "name": "Tailscale",
+    "version": "官方安装包（随包）",
+    "license": "BSD-3-Clause",
+    "homepage": "https://tailscale.com/",
+    "shipped": true,
+    "scope": "runtime",
+    "bundledPath": "tools/tailscale/",
+    "licenseSource": ["build/tools/licenses/tailscale-LICENSE.txt"],
+    "note": "随包的是 Tailscale 官方未修改安装包（tailscale-setup.exe）。BSD-3-Clause 允许再分发，保留版权声明与免责声明即可。"
+  }
+]

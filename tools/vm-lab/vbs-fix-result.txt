@@ -1,0 +1,8 @@
+﻿[start] user=desktop-h4f3t1h\吴玖润
+[17:05:05] 管理员=True 会话=1
+[17:05:05] 策略 EnableVirtualizationBasedSecurity -> 0
+[17:05:05] 系统 DeviceGuard 键 -> 0
+[17:05:05] bcdedit /set 退出码=0 输出=操作成功完成。
+[17:05:05] 核对: hypervisorlaunchtype    Off
+[17:05:05] 回读: 策略=0 系统=0
+[17:05:05] 完成，需重启生效

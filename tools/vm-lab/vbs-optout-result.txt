@@ -1,0 +1,8 @@
+﻿[start] user=desktop-h4f3t1h\吴玖润
+[17:26:37] 管理员=True
+[17:26:37]   HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard :: HyperVVirtualizationBasedSecurityOptout = 1 OK
+[17:26:37]   HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard :: EnableVirtualizationBasedSecurity = 0 OK
+[17:26:37]   HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity :: Enabled = 0 OK
+[17:26:37] bcdedit 退出码=0 输出=操作成功完成。
+[17:26:37] 核对 BCD: hypervisorlaunchtype    Off
+[17:26:37] 回读 Optout=1 EnableVBS=0 RequirePFS=3 WasEnabledBy=1

@@ -1,0 +1,4596 @@
+diff --git a/README.md b/README.md
+--- a/README.md
++++ b/README.md
+@@ -49,14 +49,14 @@
+ | 模块 | 说明 |
+ | --- | --- |
+ | 版本安装 | 原版、Fabric、Forge、NeoForge 一键安装；按 version.json 的 rules 补全依赖库、natives、资源文件（assets），支持完整性检查与修复、删除版本（移到回收站） |
+-| Java 环境 | 自动扫描本机 JDK/JRE（JAVA_HOME、各盘 `\jdk\JDK`、常见安装目录、启动器自带 runtime）；找不到时自动下载 Temurin JRE 到 `data/runtime`，优先清华镜像 |
+-| 下载源 | 官方源 / BMCLAPI 镜像，默认 `auto`（先镜像后官方，失败自动回退）；带 SHA1 校验、断点重试、`.part` 原子改名 |
++| Java 环境 | 自动扫描本机 JDK/JRE（JAVA_HOME、各盘 `\jdk\JDK`、常见安装目录、启动器自带 runtime）；找不到时自动下载 Temurin JRE 到 `data/runtime`，自动尝试南京大学 / 南阳理工 / 清华 TUNA 的 Adoptium 镜像 |
++| 下载源 | Mojang 官方 / BMCLAPI 官方镜像 / MC 光速（HKMC）/ 中科大（USTC）/ 南京大学（NJU）/ 哈工大（HIT）/ 浙江大学（ZJU）/ 上海交大（SJTU）/ 齐鲁工大（QLU）/ 南阳理工（NYIST）等；支持自定义镜像地址并自动保存；设置页可一键测速，自动模式按测速结果选最快源，失败自动回退官方；带 SHA1 校验、断点重试、`.part` 原子改名 |
+ | 启动 | 自己拼 JVM 参数和游戏参数（classpath 去重、rules 判定、natives 解压、日志配置），支持离线账号、选择内存/窗口大小/额外 JVM 参数 |
+ | 游戏日志 | 实时抓取 stdout/stderr 并格式化显示，退出时给出崩溃原因提示 |
+ | Mod 管理 | 从 Modrinth 搜索、按版本与加载器过滤后一键安装；本地 Mod 列表可启用/禁用/删除；**检查更新**（用 jar 的 sha1 在 Modrinth 反查来源，支持单个/全部更新） |
+ | 资源包 / 光影 | 扫描 `resourcepacks` / `shaderpacks`，`.zip` 一键安装（重名自动加后缀）、删除到回收站、打开文件夹；**可在线搜索 Modrinth 并直接安装**；资源包在游戏内启用，光影配 Iris/OptiFine |
+-| 整合包 / 版本隔离 | 导入 Modrinth `.mrpack`：自动装好对应 Minecraft + 加载器，mods/配置进 `<数据根>/instances/<名字>`，不污染其他版本；版本页可手动给任意版本设置独立游戏目录 |
+-| 实例导入 / 导出 | 选一个别的启动器的 `.minecraft`（HMCL / PCL2 / 官方 / MultiMC），复制版本、Mod、资源包、光影；也可以把当前实例导出成 zip 发给别人 |
++| 整合包 / 版本隔离 | 导入 Modrinth `.mrpack`：自动装好对应 Minecraft + 加载器，mods/配置进 `<数据根>/instances/<名字>`，不污染其他版本；同目录下已经下好的同名 mod/光影校验后直接复用，不重复下载；也支持「完整整合包 .zip」一键离线导出/导入（包含实例、版本、libraries、assets 和 Java 运行时） |
++| 实例导入 / 导出 | 选一个别的启动器的 `.minecraft`（HMCL / PCL2 / 官方 / MultiMC），复制版本、Mod、资源包、光影；也可以把当前实例导出成 zip 发给别人；Mod 管理里还能导出「完整整合包」离线环境 |
+ | 下载可视化 | aria2 风格的分块进度矩阵 + 实时吞吐波形：真实字节流驱动的速度/剩余时间/并发数，左下角常驻浮层；顶栏信号条实时显示 Mojang / Modrinth / BMCLAPI 的握手延迟，下载时直接显示实时速度 |
+ | 存档 | 列出存档、从文件夹或 zip 导入、导出为 zip、打开存档目录 |
+ | 本机开服 | 一键下载官方服务端、生成 `eula.txt` / `server.properties`，起一个离线验证的服务器；控制台实时输出、可发命令（`list` / `op` / `whitelist`），自动统计在线人数，界面直接给出给朋友用的 `IP:端口`；一键放行防火墙端口（UAC 提权加 `netsh` 入站规则） |
+@@ -162,7 +162,7 @@
+       java.js           Java 探测与 Temurin 下载
+       mods.js           Mod 扫描、Modrinth 搜索与安装
+       assets.js         资源包 / 光影管理
+-      modpacks.js       Modrinth 整合包（.mrpack）导入
++      modpacks.js       Modrinth 整合包（.mrpack）导入、本地文件复用、完整环境离线导出/导入
+       instances.js      版本隔离（游戏目录解析、实例映射）
+       saves.js          存档导入导出
+       server.js         本机开服
+@@ -186,9 +186,9 @@
+ 2. **下载中心**选版本（可选 Fabric / Forge / NeoForge），等待安装完成。
+ 3. **首页**选账号和版本，点启动。离线账号直接输名字，UUID 是名字的 MD5（v3），同一名字每次一致。
+ 4. **Mod / 资源包光影**页可以从 Modrinth 装 Mod、把本地 zip 放进对应目录。
+-5. **下载中心 → 整合包** 可导入 `.mrpack`：自动装版本和加载器，mods/配置进独立实例（版本页会标「独立目录」）。
++5. **下载中心 → 整合包** 可导入 `.mrpack`：自动装版本和加载器，mods/配置进独立实例（版本页会标「独立目录」）；同一目录下已有的同名 mod/光影会校验后复用。需要整台环境搬走时，用 **Mod 管理 → 导出完整整合包（.zip）** / **下载中心 → 导入完整整合包（.zip）**，包含实例、版本、libraries、assets 和 `data/runtime` 里的 Java，导入不下载游戏或 Java 文件。
+    **版本管理**每行的层叠图标可以手动给某个版本指定独立游戏目录，或取消隔离（文件保留）。
+-6. **版本管理 → 导入现有实例** 可以从 HMCL / PCL2 等目录复制版本与 Mod；**Mod 管理 → 导出整合包** 把当前实例打成 zip 发给别人。
++6. **版本管理 → 导入现有实例** 可以从 HMCL / PCL2 等目录复制版本与 Mod；**Mod 管理 → 导出 Mods 包** 导出轻量的 mods/config 包，**导出完整整合包（.zip）** 导出含游戏环境和 Java 的完整压缩包。
+ 7. **联机**页在同一 Wi-Fi 下会自动发现别人开的局域网世界；跨网络用 ZeroTier / Tailscale。
+ 8. 想语音：主机在**语音**页开房间（记住端口和房间码），其他人填主机地址 + 端口 + 房间码加入。进游戏后不用切窗口：**默认就是开麦**，想静一下按 **F9** 关麦，再按一下开（也可以把语音窗口置顶，用窗口里的按钮）。
+ 
+@@ -248,7 +248,7 @@
+ - 语音是"房主开端口、其他人直连"的模式，跨公网需要自己做端口映射；走虚拟局域网（ZeroTier / Tailscale 等）最省事。采样率 16 kHz，够聊天，不是音乐级。
+ - Forge 安装器要求游戏目录里存在 `launcher_profiles.json`，启动器会自动补一个空的（否则 Forge 安装器会直接退出）。
+ - Mod 只索引 Modrinth，不处理 CurseForge；Mod 依赖关系不自动解析。
+-- **整合包只支持 Modrinth `.mrpack`**（CurseForge 的 zip 需要 CurseForge API key，暂不支持）；Quilt 加载器还没有安装实现，遇到会明确报错。
++- **整合包只支持 Modrinth `.mrpack`**（CurseForge 的 zip 需要 CurseForge API key，暂不支持）；Quilt 加载器还没有安装实现，遇到会明确报错。完整整合包导出为 Aurora 专属 `.zip`（含游戏环境与 Java），不是 Modrinth 标准格式。
+ - 打包只配了 Windows：x64 安装版 + 便携版；Arm64 另有便携版（`build/builder-arm64.json`），macOS / Linux 端还没做。
+ 
+ ## 安全设计
+diff --git a/src/main/config.js b/src/main/config.js
+--- a/src/main/config.js
++++ b/src/main/config.js
+@@ -7,6 +7,12 @@
+ const { CONFIG_FILE, DEFAULT_GAME_DIR, BASE_DIR } = require('./paths');
+ const { readJsonSync, writeJsonAtomicSync } = require('./util/fs');
+ const platform = require('./platform');
++const {
++  normalizeSourceId,
++  normalizeMirrorBase,
++  isKnownSource,
++  sanitizeSourceRanking,
++} = require('./util/net');
+ 
+ function offlineUuid(name) {
+   const md5 = crypto.createHash('md5').update(`OfflinePlayer:${name}`, 'utf8').digest();
+@@ -54,6 +60,10 @@
+     memoryMB: 4096,
+     jvmArgs: '',
+     downloadSource: 'auto',
++    // 自定义镜像根地址（BMCLAPI 布局或高校 BMCLAPI 文件镜像均可），输入后自动保存
++    customDownloadSource: '',
++    // 最近一次镜像测速结果；自动模式按它选最快的源
++    sourceRanking: null,
+     downloadConcurrency: 16,
+     // 下载引擎：auto = 检测到 aria2 就用（失败自动回退内置）；builtin = 只用内置；aria2 = 强制优先 aria2
+     downloadEngine: 'auto',
+@@ -151,7 +161,11 @@
+     }
+     if (!Number.isFinite(data.memoryMB)) data.memoryMB = 4096;
+     data.memoryMB = Math.max(512, Math.min(65536, Math.round(data.memoryMB)));
+-    if (!['auto', 'official', 'mirror'].includes(data.downloadSource)) data.downloadSource = 'auto';
++    if (!isKnownSource(data.downloadSource)) data.downloadSource = 'auto';
++    data.downloadSource = normalizeSourceId(data.downloadSource);
++    data.customDownloadSource = normalizeMirrorBase(data.customDownloadSource);
++    if (data.downloadSource === 'custom' && !data.customDownloadSource) data.downloadSource = 'auto';
++    data.sourceRanking = sanitizeSourceRanking(data.sourceRanking);
+     if (!['auto', 'builtin', 'aria2'].includes(data.downloadEngine)) data.downloadEngine = 'auto';
+     data.aria2Path = String(data.aria2Path || '').slice(0, 1000);
+     data.downloadConcurrency = Math.max(1, Math.min(32, Number(data.downloadConcurrency) || 16));
+diff --git a/src/main/diagnostics.js b/src/main/diagnostics.js
+--- a/src/main/diagnostics.js
++++ b/src/main/diagnostics.js
+@@ -3,14 +3,15 @@
+ /**
+  * 诊断数据源 —— 给「系统状态 / 软件日志 / 软件状态」三个独立面板和主界面的遥测栏喂数据。
+  *
+- * 全部走 Node 内置能力（os / fs / process），不引第三方依赖，也不 shell 出去调 top/df，
+- * 这样在 Windows 和 Linux 上行为一致（个别字段在 Windows 上取不到就返回 null，前端显示「—」）。
++ * 走 Node 内置能力（os / fs / process），不引第三方依赖；Windows 网速计数用系统自带的
++ * netstat -e，Linux 用 /proc/net/dev，个别字段取不到就返回 null，前端显示「—」。
+  */
+ 
+ const fs = require('fs');
+ const path = require('path');
+ const os = require('os');
+ const net = require('net');
++const { execFileSync } = require('child_process');
+ const { LOG_DIR } = require('./paths');
+ 
+ const MAX_TAIL_BYTES = 256 * 1024;
+@@ -20,6 +21,8 @@
+   lastNetAt: 0,
+   lastCpu: null,
+   lastCpuAt: 0,
++  lastCpuTimes: null,
++  lastCpuTimesAt: 0,
+ };
+ 
+ function safe(fn, fallback = null) {
+@@ -30,8 +33,41 @@
+   }
+ }
+ 
+-/** /proc/net/dev → 所有非 lo 网卡的累计收发字节（Linux）。取不到返回 null。 */
++/**
++ * 解析 Windows `netstat -e` 的字节累计值。
++ * 英文：Bytes <received> <sent>；中文：字节 <received> <sent>。
++ */
++function parseNetstatBytes(text) {
++  const raw = String(text || '');
++  const lines = raw.split(/\r?\n/);
++  const header = lines.findIndex((line) => /Received\s+Sent/i.test(line));
++  const start = header >= 0 ? header + 1 : 0;
++  for (let i = start; i < lines.length; i += 1) {
++    const parts = lines[i].trim().split(/\s+/).filter(Boolean);
++    if (parts.length >= 3 && /^\d+$/.test(parts[1]) && /^\d+$/.test(parts[2])) {
++      return { rx: Number(parts[1]), tx: Number(parts[2]) };
++    }
++    if (parts.length === 2 && /^\d+$/.test(parts[0]) && /^\d+$/.test(parts[1])) {
++      return { rx: Number(parts[0]), tx: Number(parts[1]) };
++    }
++  }
++  const m = raw.match(/(?:Bytes|字节)\s+(\d+)\s+(\d+)/i);
++  return m ? { rx: Number(m[1]), tx: Number(m[2]) } : null;
++}
++
++/** 读取所有非 lo 网卡的累计收发字节（Linux: /proc/net/dev，Windows: netstat -e）。取不到返回 null。 */
+ function readNetCounters() {
++  if (process.platform === 'win32') {
++    return safe(() => {
++      const systemNetstat = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'netstat.exe');
++      const output = execFileSync(fs.existsSync(systemNetstat) ? systemNetstat : 'netstat.exe', ['-e'], {
++        encoding: 'utf8',
++        windowsHide: true,
++        timeout: 3000,
++      });
++      return parseNetstatBytes(output);
++    });
++  }
+   return safe(() => {
+     const text = fs.readFileSync('/proc/net/dev', 'utf8');
+     let rx = 0;
+@@ -54,13 +90,50 @@
+   });
+ }
+ 
++/** os.cpus() 的累计时间，用来算整机 CPU 使用率（Windows 没有 os.loadavg）。 */
++function readCpuTimes() {
++  return safe(() => {
++    let idle = 0;
++    let total = 0;
++    for (const cpu of os.cpus() || []) {
++      const t = cpu.times || {};
++      const i = Number(t.idle) || 0;
++      idle += i;
++      total +=
++        i +
++        (Number(t.user) || 0) +
++        (Number(t.nice) || 0) +
++        (Number(t.sys) || 0) +
++        (Number(t.irq) || 0);
++    }
++    return { idle, total };
++  });
++}
++
++function systemCpuPercent() {
++  const now = Date.now();
++  const times = readCpuTimes();
++  const prev = state.lastCpuTimes;
++  const prevAt = state.lastCpuTimesAt;
++  state.lastCpuTimes = times;
++  state.lastCpuTimesAt = now;
++  if (!times || !prev || !prevAt) return 0;
++  if (now - prevAt <= 0) return 0;
++  const totalDelta = times.total - prev.total;
++  const idleDelta = times.idle - prev.idle;
++  if (totalDelta <= 0) return 0;
++  return Math.max(0, Math.min(100, ((totalDelta - idleDelta) / totalDelta) * 100));
++}
++
+ function readDisk(target) {
+   return safe(() => {
++    const resolved = path.resolve(target);
+     const st = fs.statfsSync(target);
+     const bsize = Number(st.bsize || st.frsize || 4096);
+     return {
+       total: Number(st.blocks) * bsize,
+       free: Number(st.bavail ?? st.bfree) * bsize,
++      mount: path.parse(resolved).root || '/',
+     };
+   });
+ }
+@@ -115,6 +188,9 @@
+   const netStats = netRates();
+   const load = safe(() => os.loadavg(), [0, 0, 0]);
+   const cores = cpus.length || 1;
++  const load1 = process.platform === 'win32' ? null : Number(load[0] || 0);
++  const procCpu = Number(processCpuPercent(cores).toFixed(1));
++  const cpuPercent = Number(systemCpuPercent().toFixed(1));
+   return {
+     at: Date.now(),
+     platform: process.platform,
+@@ -122,9 +198,9 @@
+     hostname: os.hostname(),
+     cores,
+     model: cpus[0]?.model || '',
+-    load1: Number(load[0] || 0),
+-    loadPercent: Math.min(100, Math.round((Number(load[0] || 0) / cores) * 100)),
+-    cpuPercent: Number(processCpuPercent(cores).toFixed(1)),
++    load1,
++    loadPercent: load1 == null ? 0 : Math.min(100, Math.round((load1 / cores) * 100)),
++    cpuPercent,
+     memTotal: total,
+     memFree: free,
+     memUsedPercent: total ? Math.round(((total - free) / total) * 100) : 0,
+@@ -135,6 +211,7 @@
+       heapTotal: mem.heapTotal,
+       external: mem.external,
+       uptimeSec: Math.round(process.uptime()),
++      cpuPercent: procCpu,
+     },
+     disk,
+     net: netStats,
+@@ -162,9 +239,14 @@
+           size: stat.size,
+           mtime: stat.mtimeMs,
+           truncated: start > 0,
+-          lines: picked.map((line) => {
++          lines: picked.map((rawLine) => {
++            const line = rawLine.replace(/\r$/, '');
+             const m = line.match(/^\[([^\]]+)\]\s*\[([A-Z]+)\]\s*(.*)$/);
+-            return m ? { time: m[1], level: m[2].toLowerCase(), text: m[3] } : { time: '', level: 'raw', text: line };
++            if (m) return { time: m[1], level: m[2].toLowerCase(), text: m[3] };
++            // 游戏日志： [22:27:06] [main/INFO] [logger]: ...
++            const g = line.match(/^\[([^\]]+)\]\s+\[[^\]]*?([A-Z]+)\]\s*(.*)$/i);
++            if (g) return { time: g[1], level: g[2].toLowerCase(), text: g[3] };
++            return { time: '', level: 'raw', text: line };
+           }),
+         };
+       } finally {
+@@ -404,5 +486,6 @@
+   buildStatusRequest,
+   parseStatusResponse,
+   readNetCounters,
++  parseNetstatBytes,
+   readDisk,
+ };
+diff --git a/src/main/index.js b/src/main/index.js
+--- a/src/main/index.js
++++ b/src/main/index.js
+@@ -67,14 +67,12 @@
+       ipc = new IpcController({ services, windows, staticServer });
+       services.lan.start();
+       const main = windows.createMainWindow();
+-      // 2026-12-06 拆窗后首次启动：把「遥测 / 日志流」两个小窗自动摆出来，让人一眼看到
+-      // 它们是独立窗口（默认只做一次，之后关掉就不会再自己弹）。
++      // 首次启动自动摆出「进程遥测」小窗（默认只做一次）；游戏日志等启动过一次游戏后再从侧栏打开。
+       if (!services.config.get('panelsAutoOpened')) {
+         main.webContents.once('did-finish-load', () => {
+           setTimeout(() => {
+             try {
+               windows.createPanelWindow('tele');
+-              windows.createPanelWindow('trace');
+               services.config.update((data) => {
+                 data.panelsAutoOpened = true;
+               });
+diff --git a/src/main/ipc.js b/src/main/ipc.js
+--- a/src/main/ipc.js
++++ b/src/main/ipc.js
+@@ -38,12 +38,78 @@
+   else if (/ETIMEDOUT|timeout/i.test(msg)) msg = `连接超时，请检查网络或换一个下载源：${msg}`;
+   return `${msg}${code}`;
+ }
++
++/** 找到最近一次游戏运行日志：优先 aurora-*.log（含 stdout/stderr），没有则用 latest.log。 */
++function findLatestGameLog(services) {
++  const { config, launcher } = services;
++  let status = null;
++  try {
++    status = launcher?.status?.() || null;
++  } catch {
++    status = null;
++  }
++  const versionId = status?.versionId || config.get('selectedVersionId') || '';
++  const dirs = [];
++  if (versionId) dirs.push(path.join(resolveGameDir(config, versionId), 'logs'));
++  const mainLogs = path.join(resolveGameDir(config), 'logs');
++  if (!dirs.some((d) => path.resolve(d) === path.resolve(mainLogs))) dirs.push(mainLogs);
++
++  const candidates = [];
++  for (const dir of dirs) {
++    let entries = [];
++    try {
++      entries = fs.readdirSync(dir, { withFileTypes: true });
++    } catch {
++      continue;
++    }
++    for (const entry of entries) {
++      if (!entry.isFile()) continue;
++      const kind =
++        entry.name === 'latest.log' ? 'latest' : /^aurora-.*\.log$/i.test(entry.name) ? 'launch' : '';
++      if (!kind) continue;
++      const file = path.join(dir, entry.name);
++      let stat = null;
++      try {
++        stat = fs.statSync(file);
++      } catch {
++        continue;
++      }
++      candidates.push({ file, kind, mtime: stat.mtimeMs, size: stat.size });
++    }
++  }
++  if (!candidates.length) return null;
++  const launches = candidates.filter((c) => c.kind === 'launch').sort((a, b) => b.mtime - a.mtime);
++  const latest = candidates.filter((c) => c.kind === 'latest').sort((a, b) => b.mtime - a.mtime)[0];
++  // 运行中优先本次启动的 aurora 日志（含 stderr）；不在运行时显示最近一次真正写过的游戏日志
++  // （例如手动启动/其它启动器跑过游戏时，latest.log 可能比旧的 aurora 日志更新）。
++  const chosen = status?.running ? launches[0] || latest : [...candidates].sort((a, b) => b.mtime - a.mtime)[0];
++  if (!chosen) return null;
++  return { ...chosen, versionId };
++}
++
++function latestGameLogData(services, lines = 300) {
++  const info = findLatestGameLog(services);
++  if (!info) {
++    return { file: '', kind: '', size: 0, mtime: 0, truncated: false, lines: [], error: '还没有游戏日志' };
++  }
++  const data = diagnostics.tailLog(Math.max(1, Math.min(2000, Number(lines) || 300)), info.file);
++  if (info.kind === 'launch') {
++    // 去掉 aurora 日志头部的启动参数行，避免几万字符的 args 刷屏。
++    data.lines = data.lines.filter(
++      (l) => !/^# (Aurora Launcher launch log|version:|java:|args:)/.test(l.text)
++    );
++  }
++  return { ...data, kind: info.kind, versionId: info.versionId };
++}
++
+ class IpcController {
+   constructor({ services, windows, staticServer }) {
+     this.services = services;
+     this.windows = windows;
+     this.staticServer = staticServer;
+     this.installTask = null;
++    this._sourceMeasure = null;
++    this._modpackBusy = false;
+     this._announcedServer = null;
+     this._register();
+     this._wireEvents();
+@@ -149,6 +215,19 @@
+   _register() {
+     const { config, versions, installer, launcher, mods, assets, modpacks, saves, lan, servers, voice, java, logger } =
+       this.services;
++    // 下载源配置在启动时先灌进网络层：自动模式依赖它排序，自定义镜像也靠它生成候选地址。
++    net.setCustomMirror(config.get('customDownloadSource') || '');
++    net.setSourceRanking(config.get('sourceRanking') || null);
++    const runModpackTask = async (fn) => {
++      if (this._modpackBusy) throw new Error('已有整合包导入/导出任务在进行，请稍候');
++      if (this.installTask) throw new Error('已有版本安装任务在进行，请稍候再导入/导出整合包');
++      this._modpackBusy = true;
++      try {
++        return await fn();
++      } finally {
++        this._modpackBusy = false;
++      }
++    };
+     this._handle('app:info', async () => ({
+       version: require('../../package.json').version,
+       electron: process.versions.electron,
+@@ -165,6 +244,7 @@
+       freeMemMB: Math.round(os.freemem() / 1024 / 1024),
+       cpus: os.cpus().length,
+       hostname: os.hostname(),
++      downloadSources: net.getDownloadSources({ customUrl: config.get('customDownloadSource') || '' }),
+     }));
+     this._handle('app:open-external', async (event, url) => {
+       if (!/^https?:\/\//i.test(String(url || ''))) throw new Error('只允许打开 http/https 链接');
+@@ -284,6 +364,7 @@
+         'memoryMB',
+         'jvmArgs',
+         'downloadSource',
++        'customDownloadSource',
+         'javaPath',
+         'closeAfterLaunch',
+         'showGameLog',
+@@ -307,8 +388,35 @@
+         await ensureDir(clean.gameDir);
+         await fsp.access(clean.gameDir, fs.constants.W_OK);
+       }
+-      if (clean.downloadSource && !['auto', 'official', 'mirror'].includes(clean.downloadSource)) {
++      if (clean.downloadSource !== undefined && !net.isKnownSource(clean.downloadSource)) {
+         throw new Error('下载源不合法');
++      }
++      if (clean.downloadSource !== undefined) clean.downloadSource = net.normalizeSourceId(clean.downloadSource);
++      if (clean.customDownloadSource !== undefined) {
++        const raw = String(clean.customDownloadSource || '').trim();
++        if (raw) {
++          const normalized = net.normalizeMirrorBase(raw);
++          if (!normalized) throw new Error('自定义下载源地址不合法，需要以 http:// 或 https:// 开头');
++          clean.customDownloadSource = normalized;
++        } else {
++          clean.customDownloadSource = '';
++        }
++      }
++      const nextSource =
++        clean.downloadSource !== undefined ? clean.downloadSource : config.get('downloadSource') || 'auto';
++      const nextCustom =
++        clean.customDownloadSource !== undefined ? clean.customDownloadSource : config.get('customDownloadSource') || '';
++      if (nextSource === 'custom' && !nextCustom) {
++        if (
++          clean.customDownloadSource !== undefined &&
++          clean.customDownloadSource === '' &&
++          clean.downloadSource === undefined
++        ) {
++          // 只清空自定义地址时与 config._normalize 的行为保持一致：自动退回 auto。
++          clean.downloadSource = 'auto';
++        } else {
++          throw new Error('选择自定义下载源前，请先填写镜像地址');
++        }
+       }
+       if (clean.downloadEngine && !['auto', 'builtin', 'aria2'].includes(clean.downloadEngine)) {
+         throw new Error('下载引擎不合法');
+@@ -336,7 +444,32 @@
+         });
+       }
+       config.update((data) => Object.assign(data, clean));
++      if (clean.customDownloadSource !== undefined) net.setCustomMirror(clean.customDownloadSource);
+       return config.get();
++    });
++    this._handle('download:measure-sources', async () => {
++      const customUrl = config.get('customDownloadSource') || '';
++      // 同一地址重复点击/快速双击只跑一轮测速。
++      const running = this._sourceMeasure;
++      if (running && running.key === customUrl) return running.promise;
++      const promise = (async () => {
++        const ranking = await net.measureSources({ customUrl });
++        // 测速期间如果自定义地址被改掉，不要把旧地址的排名写回配置。
++        if ((config.get('customDownloadSource') || '') === customUrl) {
++          config.update((data) => {
++            data.sourceRanking = ranking;
++          });
++          net.setSourceRanking(ranking);
++        }
++        return ranking;
++      })();
++      this._sourceMeasure = { key: customUrl, promise };
++      promise
++        .finally(() => {
++          if (this._sourceMeasure && this._sourceMeasure.promise === promise) this._sourceMeasure = null;
++        })
++        .catch(() => {});
++      return promise;
+     });
+     this._handle('aria2:status', async () => {
+       const mode = config.get('downloadEngine');
+@@ -409,6 +542,7 @@
+     });
+     this._handle('versions:install', async (event, options) => {
+       if (this.installTask) throw new Error('已经有一个安装任务在进行了，请等它完成');
++      if (this._modpackBusy) throw new Error('整合包导入/导出正在进行，请稍后再安装版本');
+       const { kind = 'vanilla', mcVersion, loaderVersion = '' } = options || {};
+       if (!/^[A-Za-z0-9._-]+$/.test(String(mcVersion || ''))) throw new Error('版本名不合法');
+       this.installTask = { kind, mcVersion };
+@@ -577,28 +711,58 @@
+       return shell.openPath(dir);
+     });
+     this._handle('modpacks:inspect', async (event, file) => modpacks.inspect(String(file || '')));
+-    this._handle('modpacks:choose-and-import', async () => {
+-      const result = await dialog.showOpenDialog(this.windows.getMainWindow(), {
+-        title: '选择 Modrinth 整合包（.mrpack）',
+-        properties: ['openFile'],
+-        filters: [{ name: 'Modrinth 整合包', extensions: ['mrpack', 'zip'] }],
+-      });
+-      if (result.canceled || !result.filePaths[0]) return null;
+-      const file = result.filePaths[0];
+-      const res = await modpacks.install(file, {
+-        onProgress: (p) => this.windows.sendToMain('modpacks:progress', p),
+-      });
+-      return res;
+-    });
+-    this._handle('modpacks:export', async (event, versionId) => {
+-      const result = await dialog.showSaveDialog(this.windows.getMainWindow(), {
+-        title: '导出这个实例（mods / config / 资源包 / 光影）',
+-        defaultPath: `${String(versionId || 'instance')}-mods.zip`,
+-        filters: [{ name: 'ZIP', extensions: ['zip'] }],
+-      });
+-      if (result.canceled || !result.filePath) return null;
+-      return modpacks.export(String(versionId || ''), result.filePath);
+-    });
++    this._handle('modpacks:choose-and-import', async () =>
++      runModpackTask(async () => {
++        const result = await dialog.showOpenDialog(this.windows.getMainWindow(), {
++          title: '选择 Modrinth 整合包（.mrpack）',
++          properties: ['openFile'],
++          filters: [{ name: 'Modrinth 整合包', extensions: ['mrpack', 'zip'] }],
++        });
++        if (result.canceled || !result.filePaths[0]) return null;
++        const file = result.filePaths[0];
++        return modpacks.install(file, {
++          onProgress: (p) => this.windows.sendToMain('modpacks:progress', p),
++        });
++      })
++    );
++    this._handle('modpacks:choose-and-import-full', async () =>
++      runModpackTask(async () => {
++        const result = await dialog.showOpenDialog(this.windows.getMainWindow(), {
++          title: '选择完整整合包压缩包（.zip）',
++          properties: ['openFile'],
++          filters: [{ name: '完整整合包', extensions: ['zip'] }],
++        });
++        if (result.canceled || !result.filePaths[0]) return null;
++        return modpacks.importFullZip(result.filePaths[0], {
++          onProgress: (p) => this.windows.sendToMain('modpacks:progress', p),
++        });
++      })
++    );
++    this._handle('modpacks:export', async (event, versionId) =>
++      runModpackTask(async () => {
++        const result = await dialog.showSaveDialog(this.windows.getMainWindow(), {
++          title: '导出这个实例（mods / config / 资源包 / 光影）',
++          defaultPath: `${String(versionId || 'instance')}-mods.zip`,
++          filters: [{ name: 'ZIP', extensions: ['zip'] }],
++        });
++        if (result.canceled || !result.filePath) return null;
++        return modpacks.export(String(versionId || ''), result.filePath);
++      })
++    );
++    this._handle('modpacks:export-full', async (event, versionId) =>
++      runModpackTask(async () => {
++        const result = await dialog.showSaveDialog(this.windows.getMainWindow(), {
++          title: '导出完整整合包压缩包',
++          defaultPath: `${String(versionId || 'instance')}-完整整合包.zip`,
++          filters: [{ name: 'ZIP 压缩包', extensions: ['zip'] }],
++        });
++        if (result.canceled || !result.filePath) return null;
++        const targetZip = `${result.filePath.replace(/\.zip$/i, '')}.zip`;
++        return modpacks.exportFullZip(String(versionId || ''), targetZip, {
++          onProgress: (p) => this.windows.sendToMain('modpacks:progress', p),
++        });
++      })
++    );
+     this._handle('importers:scan', async () => {
+       const result = await dialog.showOpenDialog(this.windows.getMainWindow(), {
+         title: '选择另一个启动器的 .minecraft 目录',
+@@ -660,6 +824,8 @@
+       };
+     });
+     this._handle('diag:stats', async () => diagnostics.sample({ dataDir: BASE_DIR }));
++    this._handle('diag:appmetrics', async () => app.getAppMetrics());
++    this._handle('diag:gamelog', async (event, lines) => latestGameLogData(this.services, lines));
+     this._handle('diag:logs', async (event, lines) => diagnostics.tailLog(lines));
+     this._handle('diag:probe-server', async (event, host, port, timeoutMs) => {
+       const cleanHost = String(host || '').trim();
+@@ -697,6 +863,8 @@
+         selectedAccountId: config.get('selectedAccountId') || '',
+         memoryMB: config.get('memoryMB') || 0,
+         downloadSource: config.get('downloadSource') || 'auto',
++        downloadSourceLabel: net.sourceLabel(config.get('downloadSource') || 'auto', config.get('customDownloadSource') || ''),
++        customDownloadSource: config.get('customDownloadSource') || '',
+         downloadEngine: config.get('downloadEngine') || 'auto',
+         uiVariant: config.get('uiVariant') || 'deck',
+         lanPort: config.get('lanPort') || null,
+@@ -861,6 +1029,11 @@
+       await ensureDir(LOG_DIR);
+       return shell.openPath(file);
+     });
++    this._handle('system:open-game-log-file', async () => {
++      const info = findLatestGameLog(this.services);
++      if (!info) throw new Error('还没有游戏日志，请先启动一次游戏');
++      return shell.openPath(info.file);
++    });
+     this._handle('window:minimize', async (event) => {
+       BrowserWindow.fromWebContents(event.sender)?.minimize();
+       return true;
+@@ -881,4 +1054,4 @@
+     });
+   }
+ }
+-module.exports = { IpcController, wrapError };                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              +module.exports = { IpcController, wrapError };                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              
+diff --git a/src/main/launcher/archive.js b/src/main/launcher/archive.js
+new file mode 100644
+--- /dev/null
++++ b/src/main/launcher/archive.js
+@@ -0,0 +1,157 @@
++'use strict';
++
++/**
++ * 完整整合包（zip）的创建和解压。
++ *
++ * Windows 10/11 自带 bsdtar，用它流式压缩/解压，避免把几 GB 的数据一次性读进内存。
++ * 其它平台优先用 zip/unzip 命令，不存在时回退到项目已有的 adm-zip。
++ */
++
++const fs = require('fs');
++const fsp = fs.promises;
++const path = require('path');
++const AdmZip = require('adm-zip');
++const { execFile } = require('child_process');
++const { promisify } = require('util');
++
++const execFileAsync = promisify(execFile);
++const MAX_ARCHIVE_ENTRIES = 200000;
++const MAX_ARCHIVE_BYTES = 200 * 1024 * 1024 * 1024;
++const EXEC_MAX_BUFFER = 64 * 1024 * 1024;
++
++function windowsTar() {
++  if (process.platform !== 'win32') return '';
++  const explicit = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe');
++  return fs.existsSync(explicit) ? explicit : 'tar.exe';
++}
++
++function validateArchiveEntry(rawName) {
++  const name = String(rawName || '')
++    .replace(/\\/g, '/')
++    .replace(/^\.\/+/, '');
++  if (!name) return;
++  if (
++    name.startsWith('/') ||
++    /^[A-Za-z]:/.test(name) ||
++    /[\u0000-\u001f\u007f]/.test(name)
++  ) {
++    throw new Error(`压缩包里有非法路径：${rawName}`);
++  }
++  const parts = name.split('/').filter(Boolean);
++  for (const part of parts) {
++    if (
++      part === '.' ||
++      part === '..' ||
++      /[<>:"|?*]/.test(part) ||
++      /[ .]$/.test(part) ||
++      /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(part)
++    ) {
++      throw new Error(`压缩包里有非法路径：${rawName}`);
++    }
++  }
++}
++
++async function maybeRun(command, args, options) {
++  try {
++    return await execFileAsync(command, args, {
++      windowsHide: true,
++      maxBuffer: EXEC_MAX_BUFFER,
++      ...options,
++    });
++  } catch (e) {
++    if (/非法路径/.test(String(e.message || ''))) throw e;
++    return null;
++  }
++}
++
++async function zipDirectory(sourceDir, zipFile) {
++  const src = path.resolve(String(sourceDir || ''));
++  const out = path.resolve(String(zipFile || ''));
++  await fsp.mkdir(path.dirname(out), { recursive: true });
++  await fsp.rm(out, { force: true }).catch(() => {});
++
++  const tar = windowsTar();
++  if (tar) {
++    const result = await maybeRun(tar, ['--format=zip', '-c', '-f', out, '-C', src, '.'], {});
++    if (result) {
++      // bsdtar 的 -a 按扩展名猜格式且大小写敏感；显式指定 zip 后再核对 PK 文件头。
++      let valid = false;
++      try {
++        const handle = await fsp.open(out, 'r');
++        try {
++          const header = Buffer.alloc(4);
++          await handle.read(header, 0, 4, 0);
++          valid = header[0] === 0x50 && header[1] === 0x4b && header[2] === 0x03 && header[3] === 0x04;
++        } finally {
++          await handle.close();
++        }
++      } catch {
++        valid = false;
++      }
++      if (valid) return out;
++      await fsp.rm(out, { force: true }).catch(() => {});
++    }
++    await fsp.rm(out, { force: true }).catch(() => {});
++  }
++
++  if (process.platform !== 'win32') {
++    const result = await maybeRun('zip', ['-r', '-q', out, '.'], { cwd: src });
++    if (result) return out;
++    await fsp.rm(out, { force: true }).catch(() => {});
++  }
++
++  const zip = new AdmZip();
++  zip.addLocalFolder(src);
++  zip.writeZip(out);
++  return out;
++}
++
++async function unzipDirectory(zipFile, destDir) {
++  const archive = path.resolve(String(zipFile || ''));
++  const dest = path.resolve(String(destDir || ''));
++  await fsp.mkdir(dest, { recursive: true });
++
++  const tar = windowsTar();
++  if (tar) {
++    const listed = await maybeRun(tar, ['-tf', archive], {});
++    if (listed) {
++      const lines = String(listed.stdout || '').split(/\r?\n/);
++      for (const line of lines) {
++        if (line) validateArchiveEntry(line);
++      }
++      const result = await maybeRun(tar, ['-xf', archive, '-C', dest], {});
++      if (result) return dest;
++      await fsp.rm(dest, { recursive: true, force: true }).catch(() => {});
++      await fsp.mkdir(dest, { recursive: true });
++    }
++  }
++
++  if (process.platform !== 'win32') {
++    const listed = await maybeRun('unzip', ['-Z1', archive], {});
++    if (listed) {
++      const lines = String(listed.stdout || '').split(/\r?\n/);
++      for (const line of lines) {
++        if (line) validateArchiveEntry(line);
++      }
++      const result = await maybeRun('unzip', ['-q', '-o', archive, '-d', dest], {});
++      if (result) return dest;
++      await fsp.rm(dest, { recursive: true, force: true }).catch(() => {});
++      await fsp.mkdir(dest, { recursive: true });
++    }
++  }
++
++  const zip = new AdmZip(archive);
++  let count = 0;
++  let total = 0;
++  for (const entry of zip.getEntries()) {
++    validateArchiveEntry(entry.entryName);
++    count += 1;
++    if (count > MAX_ARCHIVE_ENTRIES) throw new Error('压缩包条目太多，不像是完整整合包');
++    total += Number(entry.header?.size || 0);
++    if (total > MAX_ARCHIVE_BYTES) throw new Error('压缩包解压后太大，超出上限');
++  }
++  zip.extractAllTo(dest, true);
++  return dest;
++}
++
++module.exports = { zipDirectory, unzipDirectory, validateArchiveEntry };
+diff --git a/src/main/launcher/aria2.js b/src/main/launcher/aria2.js
+--- a/src/main/launcher/aria2.js
++++ b/src/main/launcher/aria2.js
+@@ -19,7 +19,7 @@
+ const os = require('os');
+ const { spawn } = require('child_process');
+ const platform = require('../platform');
+-const { hashFile, beginTransfer, updateTransfer, endTransfer } = require('../util/net');
++const { hashFile, beginTransfer, updateTransfer, endTransfer, candidates } = require('../util/net');
+ 
+ const PROBE_TTL_MS = 60 * 1000;
+ const probeCache = new Map();
+@@ -145,14 +145,37 @@
+ function buildInputFile(tasks) {
+   const lines = [];
+   for (const task of tasks) {
+-    const url = String(task.url || '').trim();
+-    if (!url) continue;
+-    lines.push(url);
++    const rawUrls = Array.isArray(task.urls) && task.urls.length ? task.urls : [task.url];
++    const urls = [
++      ...new Set(
++        rawUrls
++          .map((u) => {
++            const text = String(u || '').trim();
++            if (!text || /\s/.test(text)) return '';
++            try {
++              const parsed = new URL(text);
++              if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return '';
++              return text;
++            } catch {
++              return '';
++            }
++          })
++          .filter(Boolean)
++      ),
++    ];
++    if (!urls.length) continue;
+     const dir = path.dirname(task.dest);
+     const name = path.basename(task.dest);
++    // aria2 的 input-file 里，同一个任务的多个 URI 必须写在同一行、用 TAB 分隔；
++    // 写成多行会被当成多个独立下载任务（还会让后续 URI 覆盖目标文件）。
++    if (/[\u0000-\u001f\u007f]/.test(dir) || /[\u0000-\u001f\u007f]/.test(name)) {
++      throw new Error('aria2 输入包含非法控制字符');
++    }
++    lines.push(urls.join('\t'));
+     lines.push(`  dir=${dir}`);
+     lines.push(`  out=${name}`);
+-    if (task.sha1) lines.push(`  checksum=sha-1=${String(task.sha1).toLowerCase()}`);
++    const sha1 = String(task.sha1 || '').trim().toLowerCase();
++    if (/^[0-9a-f]{40}$/.test(sha1)) lines.push(`  checksum=sha-1=${sha1}`);
+     // 每个 URI 之后空行分隔（aria2 也接受连续块，但空行更稳）
+     lines.push('');
+   }
+@@ -218,8 +241,16 @@
+     const size = fileSize(task.dest);
+     const expect = Number(task.size) || 0;
+     if (size && (!expect || size === expect)) {
+-      result.ok.push(task);
+-      continue;
++      let valid = true;
++      if (task.verifyExisting && task.sha1) {
++        const actual = await hashFile(task.dest).catch(() => '');
++        valid = actual === String(task.sha1).toLowerCase();
++      }
++      if (valid) {
++        result.ok.push(task);
++        continue;
++      }
++      removeQuietly(task.dest);
+     }
+     // 文件比预期还大，说明之前下坏了，直接删掉重下；比预期小则留给 aria2 续传
+     if (size && expect && size > expect) removeQuietly(task.dest);
+@@ -229,7 +260,19 @@
+ 
+   const workDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'aurora-aria2-'));
+   const inputFile = path.join(workDir, 'input.txt');
+-  await fsp.writeFile(inputFile, buildInputFile(pending), 'utf8');
++  // aria2 只负责加速：每个任务先把下载源/测速/自定义源解析成镜像候选，再喂给 aria2。
++  // 候选顺序与内置下载引擎一致，最多取前 6 个，避免 input-file 过长。
++  const inputTasks = pending.map((task) => {
++    let urls = [task.url];
++    try {
++      urls = candidates(task.url, task.source || 'auto');
++    } catch {
++      /* 解析失败就回退原始 URL */
++    }
++    if (Array.isArray(task.alternates)) urls = urls.concat(task.alternates);
++    return { ...task, urls: [...new Set(urls)].slice(0, 6) };
++  });
++  await fsp.writeFile(inputFile, buildInputFile(inputTasks), 'utf8');
+ 
+   const totals = new Map();
+   for (const task of pending) {
+@@ -328,6 +371,8 @@
+     endTransfer(task.dest);
+     if (error) {
+       removeQuietly(`${task.dest}.aria2`);
++      // 校验失败的文件不能留给内置引擎：同大小会让它误判“已下完”。
++      removeQuietly(task.dest);
+       result.failed.push({ task, error });
+     } else {
+       removeQuietly(`${task.dest}.aria2`);
+diff --git a/src/main/launcher/bundled.js b/src/main/launcher/bundled.js
+--- a/src/main/launcher/bundled.js
++++ b/src/main/launcher/bundled.js
+@@ -104,6 +104,52 @@
+ }
+ 
+ /**
++ * Windows 命令行参数引用。
++ *
++ * Start-Process -ArgumentList 接收字符串数组时只会用空格把元素拼起来，
++ * 不会给含空格的元素补引号。MSI 装在 C:\Program Files\... 时，裸路径会被
++ * msiexec 截断成 /i C:\Program，剩下的段落被当成杂项参数，结果弹出帮助框。
++ */
++function winQuoteArg(value) {
++  const s = String(value);
++  if (!s) return '""';
++  if (!/[\s"]/.test(s) && !/\\$/.test(s)) return s;
++  const escaped = s.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, '$1$1');
++  return `"${escaped}"`;
++}
++
++/**
++ * 生成提权启动安装包的 PowerShell 脚本。
++ *
++ * 参数必须先引用好，再作为单个字符串传给 -ArgumentList，避免二次拼接。
++ * -PassThru + exit $p.ExitCode 把安装器的真实退出码带回 Node；
++ * Start-Process 被 UAC 取消时抛 NativeErrorCode 1223，统一映射成 1312。
++ */
++function buildInstallScript(tool, target) {
++  const spec = TOOLS[tool];
++  if (!spec) throw new Error(`未知的随包程序：${tool}`);
++  let launch;
++  if (spec.kind === 'msi') {
++    const argLine = `/i ${winQuoteArg(target)}`;
++    launch =
++      `Start-Process -FilePath 'msiexec.exe' -ArgumentList ${psQuote(argLine)} ` +
++      '-Verb RunAs -Wait -PassThru';
++  } else {
++    launch = `Start-Process -FilePath ${psQuote(target)} -Verb RunAs -Wait -PassThru`;
++  }
++  return [
++    "$ErrorActionPreference = 'Stop';",
++    'try {',
++    `$p = ${launch};`,
++    'exit $p.ExitCode;',
++    '} catch {',
++    "if ($_.Exception.NativeErrorCode -eq 1223 -or $_.Exception.Message -match 'canceled|cancelled|取消') { exit 1312 };",
++    '[Console]::Error.WriteLine($_.Exception.Message); exit 1',
++    '}',
++  ].join(' ');
++}
++
++/**
+  * 用 UAC 提权启动随包安装包。
+  * 返回 Promise<{ ok, started, error }>：started 表示 UAC 已通过、安装程序已拉起。
+  */
+@@ -137,13 +183,10 @@
+     }
+     const target = file;
+     // msiexec 负责 msi；普通 exe 直接启动。两者都走 Start-Process -Verb RunAs 触发 UAC。
+-    const script =
+-      spec.kind === 'msi'
+-        ? `Start-Process -FilePath 'msiexec.exe' -ArgumentList '/i', ${psQuote(target)} -Verb RunAs -Wait`
+-        : `Start-Process -FilePath ${psQuote(target)} -Verb RunAs -Wait`;
++    const script = buildInstallScript(tool, target);
+     const child = spawn(
+       'powershell.exe',
+-      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', script],
++      ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script],
+       { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }
+     );
+     let stderr = '';
+@@ -154,12 +197,16 @@
+       resolve({ ok: false, started: false, error: err.message });
+     });
+     child.on('close', (code) => {
+-      // 1312 = 用户取消了 UAC；0 = 安装器正常结束
++      // 0 = 安装器正常结束；3010/1641 = 安装完成但需要重启
++      // 1312 = 用户取消了 UAC；1602 = 用户在安装界面取消
+       if (code === 0) resolve({ ok: true, started: true, path: target });
+-      else if (code === 1312) resolve({ ok: false, started: false, cancelled: true, error: '已取消管理员授权' });
++      else if (code === 3010 || code === 1641) resolve({ ok: true, started: true, path: target, rebootRequired: true });
++      else if (code === 1312 || code === 1602) {
++        resolve({ ok: false, started: false, cancelled: true, error: '已取消管理员授权或安装' });
++      }
+       else resolve({ ok: false, started: false, error: `安装器退出码 ${code}${stderr ? `：${stderr.slice(0, 200)}` : ''}` });
+     });
+   });
+ }
+ 
+-module.exports = { info, install, fileFor, toolsRoot, TOOLS };
++module.exports = { info, install, fileFor, toolsRoot, buildInstallScript, winQuoteArg, TOOLS };
+diff --git a/src/main/launcher/installer.js b/src/main/launcher/installer.js
+--- a/src/main/launcher/installer.js
++++ b/src/main/launcher/installer.js
+@@ -127,13 +127,11 @@
+     const client = json.downloads.client;
+     const clientPath = path.join(dir, `${id}.jar`);
+     const source = this.config.get('downloadSource');
+-    const mirrorClient = `https://bmclapi2.bangbang93.com/version/${encodeURIComponent(id)}/client`;
+     this.progress({ phase: 'client', percent: 3, label: '正在下载客户端主文件…' });
+-    await downloadFile(source === 'official' ? client.url : mirrorClient, clientPath, {
++    await downloadFile(client.url, clientPath, {
+       sha1: client.sha1,
+       size: client.size,
+-      source: 'official',
+-      alternates: source === 'official' ? [] : [client.url],
++      source,
+       verifyExisting: true,
+       onProgress: (p) => {
+         const percent = p.total ? 3 + (p.received / p.total) * 7 : 5;
+@@ -352,7 +350,8 @@
+     }
+ 
+     // 2. 库文件 + natives
+-    const { jobs, natives } = this._collectLibraries(resolved);
++    const downloadSource = this.config.get('downloadSource') || 'auto';
++    const { jobs, natives } = this._collectLibraries(resolved, downloadSource);
+     this.progress({ phase: 'libraries', percent: 10, label: `检查 ${jobs.length} 个库文件…` });
+     const pool = new TaskPool(this.config.get('downloadConcurrency'), {
+       aria2: await this.downloadEngine(),
+@@ -376,7 +375,7 @@
+     }
+ 
+     // 3. 资源文件
+-    await this._ensureAssets(resolved);
++    await this._ensureAssets(resolved, downloadSource);
+ 
+     // 4. 日志配置
+     if (resolved.logging?.client?.file) {
+@@ -394,7 +393,7 @@
+     return resolved;
+   }
+ 
+-  _collectLibraries(resolved) {
++  _collectLibraries(resolved, source = this.config.get('downloadSource') || 'auto') {
+     const jobs = [];
+     const natives = [];
+     const features = { has_custom_resolution: true, has_quick_plays_support: true };
+@@ -417,7 +416,7 @@
+           dest: assertInside(this.librariesDir, path.join(this.librariesDir, relPath), '依赖库'),
+           sha1: artifact?.sha1 || null,
+           size: artifact?.size || null,
+-          source: 'auto',
++          source,
+         });
+       }
+       if (classifier) {
+@@ -434,7 +433,7 @@
+             dest: assertInside(this.librariesDir, path.join(this.librariesDir, nativePath), '本地库'),
+             sha1: nativeArtifact?.sha1 || null,
+             size: nativeArtifact?.size || null,
+-            source: 'auto',
++            source,
+           });
+         }
+         natives.push({ path: nativePath, extract: lib.extract || {} });
+@@ -470,7 +469,7 @@
+     }
+   }
+ 
+-  async _ensureAssets(resolved) {
++  async _ensureAssets(resolved, source = this.config.get('downloadSource') || 'auto') {
+     const indexInfo = resolved.assetIndex;
+     if (!indexInfo?.id || !indexInfo?.url) return;
+     const indexDir = path.join(this.assetsDir, 'indexes');
+@@ -480,7 +479,7 @@
+     await downloadFile(indexInfo.url, indexFile, {
+       sha1: indexInfo.sha1,
+       size: indexInfo.size,
+-      source: this.config.get('downloadSource'),
++      source,
+     });
+     const index = await readJson(indexFile, null);
+     if (!index || !index.objects) throw new Error('资源索引损坏');
+@@ -496,7 +495,7 @@
+         dest: path.join(this.assetsDir, 'objects', rel),
+         sha1: obj.hash,
+         size: obj.size,
+-        source: 'auto',
++        source,
+         _name: name,
+       });
+     }
+diff --git a/src/main/launcher/java.js b/src/main/launcher/java.js
+--- a/src/main/launcher/java.js
++++ b/src/main/launcher/java.js
+@@ -232,15 +232,29 @@
+     // 注意：包名以 "OpenJDK" 开头，不能直接匹配 /jdk/i，否则 JRE 也会被当成 JDK
+     const kind = /jdk/i.test(String(pkg.name || '').replace(/^OpenJDK/i, '')) ? 'jdk' : 'jre';
+     const mirrorArch = adoptiumArch === 'aarch64' ? 'aarch64' : 'x64';
+-    const mirror = `https://mirrors.tuna.tsinghua.edu.cn/Adoptium/${major}/${kind}/${mirrorArch}/${adoptiumOs}/${encodeURIComponent(
+-      pkg.name || ''
+-    )}`;
+-    const tempUrl = /^OpenJDK/i.test(pkg.name || '') ? mirror : pkg.link;
+-    await downloadFile(tempUrl, zipPath, {
++    const packageName = encodeURIComponent(pkg.name || '');
++    // 南大 NJU、南阳理工 NYIST、清华 TUNA 都镜像 Adoptium；
++    // 2026-12-16 本机关代理实测 4MB Range：NJU 5.8MB/s、NYIST 2.5MB/s、TUNA 1.0MB/s，
++    // 所以按这个顺序尝试，全部失败再回退 GitHub 官方。
++    const mirrorUrls = [];
++    if (/^OpenJDK/i.test(pkg.name || '')) {
++      mirrorUrls.push(
++        `https://mirrors.nju.edu.cn/adoptium/${major}/${kind}/${mirrorArch}/${adoptiumOs}/${packageName}`
++      );
++      mirrorUrls.push(
++        `https://mirrors.nyist.edu.cn/Adoptium/${major}/${kind}/${mirrorArch}/${adoptiumOs}/${packageName}`
++      );
++      mirrorUrls.push(
++        `https://mirrors.tuna.tsinghua.edu.cn/Adoptium/${major}/${kind}/${mirrorArch}/${adoptiumOs}/${packageName}`
++      );
++    }
++    mirrorUrls.push(pkg.link);
++    const primaryUrl = mirrorUrls[0];
++    await downloadFile(primaryUrl, zipPath, {
+       sha1: null,
+       size: pkg.size || null,
+       source: 'official',
+-      alternates: tempUrl === pkg.link ? [] : [pkg.link],
++      alternates: mirrorUrls.slice(1),
+       verifyExisting: false,
+       onProgress: (p) => {
+         if (!onProgress) return;
+diff --git a/src/main/launcher/launch.js b/src/main/launcher/launch.js
+--- a/src/main/launcher/launch.js
++++ b/src/main/launcher/launch.js
+@@ -57,20 +57,40 @@
+   return null;
+ }
+ 
+-function buildClasspath(resolved, librariesDir) {
++function usesFmlModuleLoader(resolved) {
++  const jvmArgs = flattenArguments(resolved?.arguments?.jvm, {
++    has_custom_resolution: true,
++    has_quick_plays_support: true,
++  });
++  return jvmArgs.some(
++    (arg) =>
++      typeof arg === 'string' &&
++      (arg.startsWith('-DlibraryDirectory=') || arg.startsWith('-DignoreList='))
++  );
++}
++
++function buildClasspath(resolved, librariesDir, versionId = resolved.id) {
+   const entries = [];
+   const seen = new Set();
++  // Forge/NeoForge（FML）自己用 -DlibraryDirectory 里的 client-srg / extra / patched client
++  // 拼出 minecraft 模块。继承来的原版 1.20.1.jar 不应再放进 -cp，否则 BootstrapLauncher
++  // 会同时得到 minecraft 和 _1._20._1 两个导出相同包的模块，启动直接报 ResolutionException。
++  const skipInheritedJar =
++    resolved.jar && usesFmlModuleLoader(resolved) && resolved.clientJarId && resolved.clientJarId !== versionId
++      ? path.resolve(resolved.jar)
++      : '';
+   for (const lib of resolved.libraries || []) {
+     if (!lib || !lib.name) continue;
+     if (!evaluateRules(lib.rules, { has_custom_resolution: true, has_quick_plays_support: true })) continue;
+     const rel = findArtifactPath(lib);
+     if (!rel) continue;
+     const full = path.join(librariesDir, rel);
++    if (skipInheritedJar && path.resolve(full) === skipInheritedJar) continue;
+     if (seen.has(full)) continue;
+     seen.add(full);
+     entries.push(full);
+   }
+-  if (resolved.jar) entries.push(resolved.jar);
++  if (resolved.jar && path.resolve(resolved.jar) !== skipInheritedJar) entries.push(resolved.jar);
+   return entries.join(path.delimiter);
+ }
+ 
+diff --git a/src/main/launcher/modpacks.js b/src/main/launcher/modpacks.js
+--- a/src/main/launcher/modpacks.js
++++ b/src/main/launcher/modpacks.js
+@@ -12,20 +12,180 @@
+ const fs = require('fs');
+ const fsp = fs.promises;
+ const path = require('path');
++const os = require('os');
++const crypto = require('crypto');
+ const AdmZip = require('adm-zip');
+-const { ensureDir, pathExists, rmrf } = require('../util/fs');
+-const { downloadFile } = require('../util/net');
++const { ensureDir, pathExists, readJson, rmrf } = require('../util/fs');
++const { TaskPool } = require('../util/net');
+ const { slugify, instancePath, setInstance, removeInstance, resolveGameDir } = require('./instances');
++const { zipDirectory, unzipDirectory } = require('./archive');
+ 
+ const MAX_ENTRIES = 20000;
+ const MAX_UNCOMPRESSED = 4 * 1024 * 1024 * 1024;
+-
++const FULL_FORMAT = 'aurora-full/1';
++const EXPORT_SKIP = new Set(['versions', 'libraries', 'assets', 'logs', 'crash-reports', 'downloads', 'pack']);
++
++function hashFileWith(file, algo) {
++  return new Promise((resolve, reject) => {
++    const hash = crypto.createHash(algo);
++    const stream = fs.createReadStream(file);
++    stream.on('data', (chunk) => hash.update(chunk));
++    stream.on('error', reject);
++    stream.on('end', () => resolve(hash.digest('hex')));
++  });
++}
++
++// Modrinth 文件走 MCIM 文件镜像；镜像失败由 alternates 回退官方 CDN。
++function modrinthMirrorUrl(url) {
++  try {
++    const parsed = new URL(url);
++    if (parsed.hostname.toLowerCase() === 'cdn.modrinth.com') {
++      return `https://mod.mcimirror.top${parsed.pathname}${parsed.search}`;
++    }
++  } catch {
++    /* ignore */
++  }
++  return '';
++}
++
++/**
++ * 从 .mrpack 所在目录递归找同名校验过的本地文件。
++ * 用户把整合包和已经下好的 jar 放在一起时，可以跳过重复下载。
++ */
++async function findLocalFiles(packFile, files, { extraRoots = [], maxDepth = 6, maxFiles = 8000 } = {}) {
++  const excluded = path.resolve(packFile);
++  const roots = [path.dirname(excluded), ...extraRoots.map((p) => path.resolve(String(p)))]
++    .filter((p, index, all) => p && all.indexOf(p) === index && fs.existsSync(p));
++  const wanted = new Map();
++  for (const item of files) {
++    let rel;
++    try {
++      rel = normalizeRelPath(item.path);
++    } catch {
++      continue;
++    }
++    const base = path.basename(rel).toLowerCase();
++    if (!wanted.has(base)) wanted.set(base, []);
++    wanted.get(base).push(item);
++  }
++  const matches = new Map();
++  const hashCache = new Map();
++  let seen = 0;
++  const visit = async (dir, depth) => {
++    if (depth > maxDepth || seen >= maxFiles) return;
++    let entries;
++    try {
++      entries = await fsp.readdir(dir, { withFileTypes: true });
++    } catch {
++      return;
++    }
++    for (const entry of entries) {
++      if (seen >= maxFiles) return;
++      const full = path.join(dir, entry.name);
++      if (entry.isDirectory()) {
++        if (entry.name === 'node_modules' || entry.name === '.git') continue;
++        await visit(full, depth + 1);
++        continue;
++      }
++      if (!entry.isFile()) continue;
++      seen += 1;
++      if (path.resolve(full) === excluded) continue;
++      const candidates = wanted.get(entry.name.toLowerCase());
++      if (!candidates || !candidates.length) continue;
++      let stat;
++      try {
++        stat = await fsp.stat(full);
++      } catch {
++        continue;
++      }
++      for (const item of candidates) {
++        if (matches.has(item.path)) continue;
++        const expectedSize = Number(item.fileSize);
++        if (Number.isFinite(expectedSize) && expectedSize > 0 && expectedSize !== stat.size) continue;
++        const algo = item.hashes?.sha1 ? 'sha1' : item.hashes?.sha512 ? 'sha512' : '';
++        if (!algo) continue;
++        const cacheKey = `${full}|${algo}`;
++        let digest = hashCache.get(cacheKey);
++        if (digest == null) {
++          digest = await hashFileWith(full, algo).catch(() => '');
++          hashCache.set(cacheKey, digest);
++        }
++        if (digest && digest.toLowerCase() === String(item.hashes[algo]).toLowerCase()) {
++          matches.set(item.path, full);
++          break;
++        }
++      }
++    }
++  };
++  for (const root of roots) await visit(root, 0);
++  return matches;
++}
++
++/** 合并复制：库/资源等默认同大小跳过；版本和 runtime 可强制覆盖，避免混装。 */
+ function normalizeRelPath(rel) {
+   const s = String(rel || '').replace(/\\/g, '/');
+-  if (!s || s.startsWith('/') || /^[A-Za-z]:/.test(s) || s.split('/').includes('..')) {
++  if (
++    !s ||
++    s.startsWith('/') ||
++    /^[A-Za-z]:/.test(s) ||
++    /[\u0000-\u001f\u007f]/.test(s) ||
++    s
++      .split('/')
++      .some(
++        (part) =>
++          !part ||
++          part === '.' ||
++          part === '..' ||
++          /[<>:"|?*]/.test(part) ||
++          /[ .]$/.test(part) ||
++          /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(part)
++      )
++  ) {
+     throw new Error(`整合包里有非法路径：${rel}`);
+   }
+   return s;
++}
++
++function safeHttpUrl(value) {
++  const raw = String(value || '').trim();
++  if (!raw || /\s/.test(raw)) throw new Error(`整合包里有非法下载地址：${value}`);
++  let parsed;
++  try {
++    parsed = new URL(raw);
++  } catch {
++    throw new Error(`整合包里有非法下载地址：${value}`);
++  }
++  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
++    throw new Error(`整合包里有非法下载地址：${value}`);
++  }
++  return parsed.href;
++}
++
++function isSafeVersionId(value) {
++  const id = String(value || '');
++  return (
++    id.length > 0 &&
++    id.length <= 120 &&
++    /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(id) &&
++    !id.includes('..') &&
++    !id.endsWith('.')
++  );
++}
++
++async function findFullRoot(dir) {
++  if (await pathExists(path.join(dir, 'aurora-full.json'))) return dir;
++  let entries = [];
++  try {
++    entries = await fsp.readdir(dir, { withFileTypes: true });
++  } catch {
++    return '';
++  }
++  for (const entry of entries) {
++    if (!entry.isDirectory() || entry.name.startsWith('.')) continue;
++    const candidate = path.join(dir, entry.name);
++    if (await pathExists(path.join(candidate, 'aurora-full.json'))) return candidate;
++  }
++  return '';
+ }
+ 
+ function parseIndex(text) {
+@@ -147,7 +307,410 @@
+     return { targetZip, gameDir, groups };
+   }
+ 
+-  async install(file, { onProgress = null } = {}) {
++  async _versionInfo(versionId, gameDir, baseGameDir) {
++    const id = String(versionId || '');
++    const packMeta = await readJson(path.join(gameDir, '.aurora-pack.json'), null);
++    const auroraMeta = await readJson(path.join(baseGameDir, 'versions', id, 'aurora.json'), null);
++    let minecraft = (packMeta && packMeta.minecraft) || (auroraMeta && auroraMeta.mcVersion) || '';
++    let loader = (packMeta && packMeta.loader) || (auroraMeta && auroraMeta.loader) || '';
++    let loaderVersion = (packMeta && packMeta.loaderVersion) || (auroraMeta && auroraMeta.loaderVersion) || '';
++    const dirName = path.basename(gameDir);
++    const name =
++      (packMeta && packMeta.name) ||
++      (dirName && dirName !== '.minecraft' ? dirName : id);
++    if (!minecraft) {
++      const vjson = await readJson(path.join(baseGameDir, 'versions', id, `${id}.json`), null);
++      if (vjson) {
++        if (vjson.inheritsFrom) minecraft = String(vjson.inheritsFrom);
++        else if (/^\d+(?:\.\d+)*/.test(id)) minecraft = id;
++      }
++    }
++    if (!loader) {
++      const lower = id.toLowerCase();
++      if (lower.includes('neoforge')) loader = 'neoforge';
++      else if (lower.includes('forge')) loader = 'forge';
++      else if (lower.includes('fabric')) loader = 'fabric';
++      else if (lower.includes('quilt')) loader = 'quilt';
++      else loader = 'vanilla';
++    }
++    if (!loaderVersion && loader !== 'vanilla') {
++      let match = null;
++      if (loader === 'forge') match = /-forge-(.+)$/i.exec(id);
++      else if (loader === 'neoforge') match = /-neoforge-(.+)$/i.exec(id);
++      else if (loader === 'fabric') {
++        match = /^fabric-loader-(.+?)-\d+(?:\.\d+)+$/.exec(id) || /^fabric-loader-(.+)$/.exec(id);
++      } else if (loader === 'quilt') {
++        match = /^quilt-loader-(.+?)-\d+(?:\.\d+)+$/.exec(id) || /^quilt-loader-(.+)$/.exec(id);
++      }
++      if (match) loaderVersion = match[1];
++    }
++    if (!minecraft) {
++      throw new Error('无法确定这个版本的 Minecraft 版本');
++    }
++    return { name, versionId: id, minecraft, loader, loaderVersion };
++  }
++
++  async _versionChain(baseGameDir, versionId) {
++    const chain = [];
++    const seen = new Set();
++    let current = String(versionId || '');
++    while (current && !seen.has(current)) {
++      const dir = path.join(baseGameDir, 'versions', current);
++      if (!(await pathExists(dir))) throw new Error(`找不到游戏版本目录：${current}`);
++      seen.add(current);
++      chain.push(current);
++      const json = await readJson(path.join(dir, `${current}.json`), null);
++      current = json && json.inheritsFrom ? String(json.inheritsFrom) : '';
++    }
++    return chain;
++  }
++
++  /**
++   * 导出完整环境（文件夹）：实例、版本、依赖库、资源、Java 运行时。
++   * 导入时不再调用安装器下载任何文件。
++   */
++  async exportFull(versionId, targetParent, { onProgress = null } = {}) {
++    const progress = (data) => {
++      if (typeof onProgress === 'function') onProgress(data);
++    };
++    const id = String(versionId || '');
++    if (!isSafeVersionId(id)) throw new Error('版本名不合法');
++    const baseGameDir = path.resolve(this.config.get('gameDir'));
++    const gameDir = resolveGameDir(this.config, id);
++    if (!(await pathExists(gameDir))) throw new Error('这个版本的游戏目录不存在');
++    if (!(await pathExists(baseGameDir))) throw new Error('游戏目录不存在');
++    progress({ phase: 'full-export', percent: 2, label: '读取版本信息…' });
++    const info = await this._versionInfo(id, gameDir, baseGameDir);
++    const chain = await this._versionChain(baseGameDir, id);
++    let javaMajor = null;
++    for (const vid of chain) {
++      const vjson = await readJson(path.join(baseGameDir, 'versions', vid, `${vid}.json`), null);
++      if (vjson && vjson.javaVersion && Number(vjson.javaVersion.majorVersion)) {
++        javaMajor = Number(vjson.javaVersion.majorVersion);
++        break;
++      }
++    }
++    const packMeta = await readJson(path.join(gameDir, '.aurora-pack.json'), null);
++    const now = new Date();
++    const stamp = [
++      now.getFullYear(),
++      String(now.getMonth() + 1).padStart(2, '0'),
++      String(now.getDate()).padStart(2, '0'),
++      '-',
++      String(now.getHours()).padStart(2, '0'),
++      String(now.getMinutes()).padStart(2, '0'),
++      String(now.getSeconds()).padStart(2, '0'),
++    ].join('');
++    const baseTarget = path.join(path.resolve(targetParent), `${slugify(info.name || id)}-完整环境-${stamp}`);
++    let targetDir = baseTarget;
++    for (let i = 2; await pathExists(targetDir); i += 1) targetDir = `${baseTarget}-${i}`;
++    const resolvedTarget = path.resolve(targetDir);
++    const resolvedGame = path.resolve(gameDir);
++    const resolvedBase = path.resolve(baseGameDir);
++    const resolvedRuntime = path.resolve(path.join(this.dataRoot, 'data', 'runtime'));
++    if (
++      resolvedTarget.startsWith(resolvedGame + path.sep) ||
++      resolvedTarget.startsWith(resolvedBase + path.sep) ||
++      resolvedTarget.startsWith(resolvedRuntime + path.sep)
++    ) {
++      throw new Error('导出目录不能放在游戏目录或 Java 运行时目录里面');
++    }
++    await ensureDir(targetDir);
++
++    progress({ phase: 'full-export', percent: 6, label: '复制实例文件…' });
++    const instanceOut = path.join(targetDir, 'instance');
++    await ensureDir(instanceOut);
++    for (const entry of await fsp.readdir(gameDir, { withFileTypes: true })) {
++      if (EXPORT_SKIP.has(entry.name)) continue;
++      await fsp.cp(path.join(gameDir, entry.name), path.join(instanceOut, entry.name), {
++        recursive: true,
++        force: true,
++      });
++    }
++
++    progress({ phase: 'full-export', percent: 20, label: '复制游戏版本、依赖库、资源…' });
++    for (const vid of chain) {
++      await fsp.cp(
++        path.join(baseGameDir, 'versions', vid),
++        path.join(targetDir, 'game', 'versions', vid),
++        { recursive: true, force: true }
++      );
++    }
++    for (const name of ['libraries', 'assets']) {
++      const src = path.join(baseGameDir, name);
++      if (await pathExists(src)) {
++        await fsp.cp(src, path.join(targetDir, 'game', name), { recursive: true, force: true });
++      }
++    }
++
++    progress({ phase: 'full-export', percent: 55, label: '复制 Java 运行时…' });
++    const runtimeSrc = path.join(this.dataRoot, 'data', 'runtime');
++    const runtimeDirs = [];
++    if (await pathExists(runtimeSrc)) {
++      for (const entry of await fsp.readdir(runtimeSrc, { withFileTypes: true })) {
++        if (!entry.isDirectory()) continue;
++        runtimeDirs.push(entry.name);
++        await fsp.cp(path.join(runtimeSrc, entry.name), path.join(targetDir, 'runtime', entry.name), {
++          recursive: true,
++          force: true,
++        });
++      }
++    }
++
++    const packOut = path.join(targetDir, 'pack');
++    const instancePack = path.join(gameDir, 'pack');
++    if (await pathExists(instancePack)) {
++      await fsp.cp(instancePack, packOut, { recursive: true, force: true });
++    }
++    if (packMeta && packMeta.sourcePack && fs.existsSync(packMeta.sourcePack)) {
++      const source = path.resolve(packMeta.sourcePack);
++      const destination = path.join(packOut, path.basename(source));
++      if (path.resolve(destination) !== source && !(await pathExists(destination))) {
++        await ensureDir(packOut);
++        await fsp.copyFile(source, destination);
++      }
++    }
++    const packEntries = (await pathExists(packOut)) ? await fsp.readdir(packOut) : [];
++    const javaIncluded = Boolean(javaMajor && runtimeDirs.includes(`jre-${javaMajor}`));
++    if (javaMajor && !javaIncluded) {
++      this.logger.warn(`完整环境导出：未找到 jre-${javaMajor}，导入后可能需要补全 Java`);
++    }
++
++    const dependencies = { minecraft: info.minecraft };
++    if (info.loader === 'fabric' && info.loaderVersion) dependencies['fabric-loader'] = info.loaderVersion;
++    if (info.loader === 'forge' && info.loaderVersion) dependencies.forge = info.loaderVersion;
++    if (info.loader === 'neoforge' && info.loaderVersion) dependencies.neoforge = info.loaderVersion;
++    if (info.loader === 'quilt' && info.loaderVersion) dependencies['quilt-loader'] = info.loaderVersion;
++    const metadata = {
++      format: FULL_FORMAT,
++      name: info.name,
++      versionId: id,
++      minecraft: info.minecraft,
++      loader: info.loader,
++      loaderVersion: info.loaderVersion,
++      dependencies,
++      gameVersions: chain,
++      runtime: runtimeDirs,
++      javaMajor,
++      javaIncluded,
++      platform: process.platform,
++      arch: process.arch,
++      sourcePack: packEntries.length ? 'pack' : '',
++      isolated: Boolean((this.config.get('instanceGameDirs') || {})[id]),
++      exportedAt: new Date().toISOString(),
++      launcher: 'Aurora Launcher 1.0.0',
++    };
++    await fsp.writeFile(path.join(targetDir, 'aurora-full.json'), JSON.stringify(metadata, null, 2), 'utf8');
++    progress({ phase: 'done', percent: 100, label: '完整环境导出完成' });
++    this.logger.info(`导出完整环境：${id} -> ${targetDir}`);
++    return {
++      targetDir,
++      versionId: id,
++      metadata,
++      runtime: runtimeDirs,
++      versions: chain,
++      pack: packEntries.length > 0,
++    };
++  }
++
++  /** 导出完整环境为单个 zip 压缩包（内部结构与 exportFull 相同）。 */
++  async exportFullZip(versionId, targetZip, { onProgress = null } = {}) {
++    const progress = (data) => {
++      if (typeof onProgress === 'function') onProgress(data);
++    };
++    const target = path.resolve(String(targetZip || ''));
++    const partZip = `${target}.part`;
++    await ensureDir(path.dirname(target));
++    let tempParent;
++    try {
++      tempParent = await fsp.mkdtemp(path.join(path.dirname(target), '.aurora-full-export-'));
++    } catch {
++      tempParent = await fsp.mkdtemp(path.join(os.tmpdir(), 'aurora-full-export-'));
++    }
++    try {
++      const exported = await this.exportFull(versionId, tempParent, {
++        onProgress: (p) =>
++          progress({ ...p, percent: Math.min(80, Math.round((Number(p.percent) || 0) * 0.8)) }),
++      });
++      progress({ phase: 'full-export', percent: 85, label: '正在压缩完整整合包…' });
++      await zipDirectory(exported.targetDir, partZip);
++      await fsp.rm(target, { force: true }).catch(() => {});
++      await fsp.rename(partZip, target);
++      progress({ phase: 'done', percent: 100, label: '完整整合包压缩完成' });
++      this.logger.info(`导出完整整合包 zip：${versionId} -> ${target}`);
++      const { targetDir, ...rest } = exported;
++      return { ...rest, targetZip: target };
++    } catch (e) {
++      await fsp.rm(partZip, { force: true }).catch(() => {});
++      throw e;
++    } finally {
++      await rmrf(tempParent).catch(() => {});
++    }
++  }
++
++  /**
++   * 导入完整环境：把版本/libraries/assets/Java 运行时/实例一次性放回当前位置。
++   * 不调用安装器，不下载任何游戏或 Java 文件。
++   */
++  async importFull(sourceDir, { onProgress = null } = {}) {
++    const progress = (data) => {
++      if (typeof onProgress === 'function') onProgress(data);
++    };
++    const resolvedInput = path.resolve(String(sourceDir || ''));
++    let inputStat = null;
++    try {
++      inputStat = await fsp.stat(resolvedInput);
++    } catch {
++      inputStat = null;
++    }
++    if (inputStat && inputStat.isFile()) {
++      return this.importFullZip(resolvedInput, { onProgress });
++    }
++    const source = resolvedInput;
++    const meta = await readJson(path.join(source, 'aurora-full.json'), null);
++    if (!meta || meta.format !== FULL_FORMAT) {
++      throw new Error('不是完整环境导出目录（缺少 aurora-full.json）');
++    }
++    const versionId = String(meta.versionId || '');
++    if (!isSafeVersionId(versionId)) throw new Error('完整环境里的版本名不合法');
++    const gameSrc = path.join(source, 'game');
++    if (!(await pathExists(path.join(gameSrc, 'versions', versionId)))) {
++      throw new Error('完整环境缺少所选版本文件');
++    }
++    for (const name of ['libraries', 'assets']) {
++      if (!(await pathExists(path.join(gameSrc, name)))) {
++        throw new Error(`完整环境缺少 ${name} 目录，不能保证离线启动`);
++      }
++    }
++    const instanceSrc = path.join(source, 'instance');
++    if (!(await pathExists(instanceSrc))) throw new Error('完整环境缺少实例文件');
++    const baseGameDir = path.resolve(this.config.get('gameDir'));
++    await ensureDir(baseGameDir);
++    progress({ phase: 'full-import', percent: 3, label: '读取完整环境…' });
++
++    for (const name of ['versions', 'libraries', 'assets']) {
++      const from = path.join(gameSrc, name);
++      if (!(await pathExists(from))) {
++        if (name === 'versions') throw new Error('完整环境缺少 versions 目录');
++        continue;
++      }
++      progress({
++        phase: 'full-import',
++        percent: { versions: 15, libraries: 30, assets: 45 }[name],
++        label: `恢复 ${name}…`,
++      });
++      await fsp.cp(from, path.join(baseGameDir, name), { recursive: true, force: true });
++    }
++
++    progress({ phase: 'full-import', percent: 55, label: '恢复 Java 运行时…' });
++    const runtimeFrom = path.join(source, 'runtime');
++    const runtimeTo = path.join(this.dataRoot, 'data', 'runtime');
++    const runtimeDirs = [];
++    if (await pathExists(runtimeFrom)) {
++      for (const entry of await fsp.readdir(runtimeFrom, { withFileTypes: true })) {
++        if (!entry.isDirectory()) continue;
++        runtimeDirs.push(entry.name);
++        await fsp.cp(path.join(runtimeFrom, entry.name), path.join(runtimeTo, entry.name), {
++          recursive: true,
++          force: true,
++        });
++      }
++    }
++
++    progress({ phase: 'full-import', percent: 70, label: '恢复实例文件…' });
++    await ensureDir(path.join(this.dataRoot, 'instances'));
++    const name = String(meta.name || versionId);
++    const instanceDir = this.uniqueInstanceDir(name);
++    let sourcePack = '';
++    try {
++      await fsp.cp(instanceSrc, instanceDir, { recursive: true, force: true });
++      const packFrom = path.join(source, 'pack');
++      if (await pathExists(packFrom)) {
++        await fsp.cp(packFrom, path.join(instanceDir, 'pack'), { recursive: true, force: true });
++        const findPack = async (dir) => {
++          let entries;
++          try {
++            entries = await fsp.readdir(dir, { withFileTypes: true });
++          } catch {
++            return '';
++          }
++          for (const entry of entries) {
++            const full = path.join(dir, entry.name);
++            if (
++              entry.isFile() &&
++              (entry.name.toLowerCase().endsWith('.mrpack') || entry.name.toLowerCase().endsWith('.zip'))
++            ) {
++              return full;
++            }
++            if (entry.isDirectory()) {
++              const found = await findPack(full);
++              if (found) return found;
++            }
++          }
++          return '';
++        };
++        sourcePack = await findPack(path.join(instanceDir, 'pack'));
++      }
++
++      const metaFile = path.join(instanceDir, '.aurora-pack.json');
++      const old = await readJson(metaFile, null);
++      const packMeta = {
++        ...(old || {}),
++        name,
++        minecraft: meta.minecraft || (old && old.minecraft) || '',
++        loader: meta.loader || (old && old.loader) || '',
++        loaderVersion: meta.loaderVersion || (old && old.loaderVersion) || '',
++        versionId,
++        importedAt: new Date().toISOString(),
++        importedFromFull: true,
++        sourcePack,
++      };
++      await fsp.writeFile(metaFile, JSON.stringify(packMeta, null, 2), 'utf8');
++    } catch (e) {
++      await rmrf(instanceDir).catch(() => {});
++      throw e;
++    }
++    setInstance(this.config, versionId, instanceDir);
++    progress({ phase: 'done', percent: 100, label: '完整环境导入完成' });
++    this.logger.info(`导入完整环境：${name} -> ${instanceDir}（${versionId}）`);
++    return {
++      name,
++      versionId,
++      instanceDir,
++      minecraft: meta.minecraft || '',
++      loader: meta.loader || '',
++      runtime: runtimeDirs,
++      sourcePack,
++    };
++  }
++
++  /** 导入完整环境 zip 压缩包：解压到临时目录后走 importFull，结束清理临时目录。 */
++  async importFullZip(zipFile, { onProgress = null } = {}) {
++    const progress = (data) => {
++      if (typeof onProgress === 'function') onProgress(data);
++    };
++    const archive = path.resolve(String(zipFile || ''));
++    const tempDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'aurora-full-import-'));
++    try {
++      progress({ phase: 'full-import', percent: 1, label: '正在解压完整整合包…' });
++      await unzipDirectory(archive, tempDir);
++      const root = await findFullRoot(tempDir);
++      if (!root) throw new Error('压缩包里缺少 aurora-full.json，不是完整整合包');
++      const result = await this.importFull(root, {
++        onProgress: (p) =>
++          progress({
++            ...p,
++            percent: Math.min(99, Math.round(2 + (Number(p.percent) || 0) * 0.97)),
++          }),
++      });
++      progress({ phase: 'done', percent: 100, label: '完整整合包导入完成' });
++      return result;
++    } finally {
++      await rmrf(tempDir).catch(() => {});
++    }
++  }
++
++  async install(file, { onProgress = null, localSearchRoots = [] } = {}) {
+     const progress = (data) => {
+       if (typeof onProgress === 'function') onProgress(data);
+     };
+@@ -174,40 +737,94 @@
+     setInstance(this.config, versionId, instanceDir);
+ 
+     try {
+-      // 3) 下载整合包里列出的文件（path 相对实例目录）
++      // 3) 整合包文件：先复用 .mrpack 同目录里已经下好的同名文件（校验 sha1/sha512），
++      //    剩下的缺文件再交给内置下载引擎（aria2 / 分片 + 镜像 + 重试）。
+       const files = meta.files.filter((f) => f && f.path && Array.isArray(f.downloads) && f.downloads[0]);
+-      let done = 0;
+       let failed = 0;
+-      const queue = [...files];
+-      const worker = async () => {
+-        for (;;) {
+-          const item = queue.shift();
+-          if (!item) return;
++      let localReused = 0;
++      let localDone = 0;
++      const remaining = [];
++      if (files.length) {
++        progress({ phase: 'local', percent: 20, label: `检查本机已有文件（${files.length} 个）…` });
++        const localMatches = await findLocalFiles(file, files, { extraRoots: localSearchRoots });
++        for (const item of files) {
+           const rel = normalizeRelPath(item.path);
+           const dest = path.join(instanceDir, ...rel.split('/'));
++          if (!dest.startsWith(path.resolve(instanceDir) + path.sep)) throw new Error('整合包路径越界');
++          const local = localMatches.get(item.path);
++          if (!local) {
++            remaining.push(item);
++            continue;
++          }
+           try {
+             await ensureDir(path.dirname(dest));
+-            await downloadFile(item.downloads[0], dest, {
++            await fsp.copyFile(local, dest);
++            localDone += 1;
++            localReused += 1;
++            const percent = 20 + Math.round((localDone / files.length) * 65);
++            progress({
++              phase: 'files',
++              percent: Math.min(85, percent),
++              label: `复用本地文件 ${localDone}/${files.length}`,
++            });
++          } catch (e) {
++            this.logger.warn(`复用本地文件失败，改为下载：${rel}：${e.message}`);
++            remaining.push(item);
++          }
++        }
++        if (remaining.length) {
++          const configuredSource = this.config.get('downloadSource') || 'auto';
++          const tasks = remaining.map((item) => {
++            const rel = normalizeRelPath(item.path);
++            const dest = path.join(instanceDir, ...rel.split('/'));
++            if (!dest.startsWith(path.resolve(instanceDir) + path.sep)) throw new Error('整合包路径越界');
++            const official = safeHttpUrl(item.downloads[0]);
++            const mirror = modrinthMirrorUrl(official);
++            const useMirror = Boolean(mirror) && configuredSource !== 'official';
++            return {
++              url: useMirror ? mirror : official,
++              alternates: useMirror ? [official] : [],
++              dest,
+               sha1: item.hashes?.sha1 || null,
+               size: Number(item.fileSize) || null,
++              verifyExisting: true,
++              // 上面已经是最终候选地址，不要让 net 再按 Mojang 源映射一次。
+               source: 'official',
+-              verifyExisting: false,
++            };
++          });
++          let aria2 = null;
++          try {
++            aria2 = this.installer?.downloadEngine ? await this.installer.downloadEngine() : null;
++          } catch {
++            aria2 = null;
++          }
++          const concurrency = Math.max(1, Math.min(32, Number(this.config.get('downloadConcurrency')) || 16));
++          const pool = new TaskPool(concurrency, { aria2 });
++          try {
++            await pool.run(tasks, {
++              label: '下载整合包文件',
++              onProgress: (p) => {
++                const current = Math.min(files.length, localReused + (Number(p.done) || 0));
++                const percent = Math.min(85, 20 + Math.round((current / files.length) * 65));
++                progress({
++                  phase: 'files',
++                  percent,
++                  label: `下载整合包文件 ${current}/${files.length}${
++                    localReused ? `（本地复用 ${localReused}）` : ''
++                  }`,
++                });
++              },
+             });
+           } catch (e) {
+-            failed += 1;
+-            this.logger.warn(`下载整合包文件失败：${rel}：${e.message}`);
+-          } finally {
+-            done += 1;
+-            const percent = 20 + Math.round((done / files.length) * 65);
+-            progress({ phase: 'files', percent, label: `下载整合包文件 ${done}/${files.length}` });
++            throw new Error(`有文件下载失败，已回滚：${e.message}`);
+           }
++        } else {
++          progress({
++            phase: 'files',
++            percent: 85,
++            label: `整合包文件全部复用本地文件 ${files.length}/${files.length}`,
++          });
+         }
+-      };
+-      await Promise.all(Array.from({ length: 4 }, () => worker()));
+-
+-      // 有文件没下载成功就不是完整的整合包：回滚，别让用户带着坏实例进游戏
+-      if (failed > 0) {
+-        throw new Error(`有 ${failed}/${files.length} 个文件下载失败，已回滚。检查网络后重试。`);
+       }
+ 
+       // 4) overrides / client-overrides 解压进实例目录
+@@ -238,6 +855,20 @@
+         unpacked += 1;
+       }
+ 
++      // 把原 .mrpack 也留在实例里，之后导出完整环境时能一起带走。
++      let sourcePack = path.resolve(file);
++      try {
++        const packCopyDir = path.join(instanceDir, 'pack');
++        await ensureDir(packCopyDir);
++        const packCopy = path.join(packCopyDir, path.basename(file));
++        if (path.resolve(packCopy) !== path.resolve(file)) {
++          await fsp.copyFile(file, packCopy);
++        }
++        sourcePack = packCopy;
++      } catch (e) {
++        this.logger.warn(`复制原整合包文件失败：${e.message}`);
++      }
++
+       await fsp.writeFile(
+         path.join(instanceDir, '.aurora-pack.json'),
+         JSON.stringify(
+@@ -248,8 +879,10 @@
+             loaderVersion: meta.loaderVersion,
+             versionId,
+             files: files.length,
++            localReused,
+             failed,
+             unpacked,
++            sourcePack,
+             installedAt: new Date().toISOString(),
+           },
+           null,
+@@ -260,7 +893,16 @@
+ 
+       progress({ phase: 'done', percent: 100, label: `整合包 ${meta.name} 导入完成` });
+       this.logger.info(`整合包导入完成：${meta.name} -> ${instanceDir}（${versionId}）`);
+-      return { name: meta.name, versionId, instanceDir, files: files.length, failed, unpacked };
++      return {
++        name: meta.name,
++        versionId,
++        instanceDir,
++        files: files.length,
++        localReused,
++        failed,
++        unpacked,
++        sourcePack,
++      };
+     } catch (e) {
+       // 失败就撤销隔离映射并清掉半成品，避免留下一个坏实例
+       removeInstance(this.config, versionId);
+diff --git a/src/main/util/net.js b/src/main/util/net.js
+--- a/src/main/util/net.js
++++ b/src/main/util/net.js
+@@ -205,32 +205,529 @@
+ }
+ const DEFAULT_TIMEOUT = 45000;
+ 
+-const MIRROR_RULES = [
+-  [/^https:\/\/piston-meta\.mojang\.com/i, 'https://bmclapi2.bangbang93.com'],
+-  [/^https:\/\/launchermeta\.mojang\.com/i, 'https://bmclapi2.bangbang93.com'],
+-  [/^https:\/\/launcher\.mojang\.com/i, 'https://bmclapi2.bangbang93.com'],
+-  [/^https:\/\/resources\.download\.minecraft\.net/i, 'https://bmclapi2.bangbang93.com/assets'],
+-  [/^https:\/\/libraries\.minecraft\.net/i, 'https://bmclapi2.bangbang93.com/maven'],
+-  [/^https:\/\/maven\.minecraftforge\.net/i, 'https://bmclapi2.bangbang93.com/maven'],
+-  [/^https:\/\/files\.minecraftforge\.net\/maven/i, 'https://bmclapi2.bangbang93.com/maven'],
+-  [/^https:\/\/maven\.fabricmc\.net/i, 'https://bmclapi2.bangbang93.com/maven'],
+-  [/^https:\/\/maven\.quiltmc\.org/i, 'https://bmclapi2.bangbang93.com/maven'],
++/* ------------------------------------------------------------------ *
++ * 下载源与镜像
++ *
++ * 官方文件地址交给「源定义」映射成镜像地址。当前支持两类布局：
++ * - bmclapi：元数据直接换域名，依赖库走 /maven，资源文件走 /assets。
++ * - maven-root：高校镜像站把 BMCLAPI 的 Maven 目录直接挂在根下，只镜像依赖库。
++ *
++ * 另外支持用户填写的自定义镜像根地址（同时尝试 /maven 和根目录两种布局）。
++ * 清华 TUNA 目前只镜像 Adoptium（Java），不镜像 Minecraft 游戏文件；Java
++ * 下载在 launcher/java.js 里单独走 TUNA / 南大镜像。
++ * ------------------------------------------------------------------ */
++const MANIFEST_PROBE_URL = 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.json';
++const MAVEN_PROBE_URL =
++  'https://maven.minecraftforge.net/net/minecraftforge/forge/1.20.1-47.2.0/forge-1.20.1-47.2.0-installer.jar';
++
++const ALL_SOURCE_CAPS = { meta: true, version: true, client: true, maven: true, assets: true };
++const DOWNLOAD_SOURCE_DEFS = [
++  {
++    id: 'bmclapi',
++    name: 'BMCLAPI 官方镜像',
++    base: 'https://bmclapi2.bangbang93.com',
++    layout: 'bmclapi',
++    caps: { ...ALL_SOURCE_CAPS },
++    note: '全量代理：版本、客户端、依赖库、资源文件',
++  },
++  {
++    id: 'hkmc',
++    name: 'MC 光速镜像（HKMC）',
++    base: 'https://mirror.hkmc.online',
++    layout: 'bmclapi',
++    caps: { meta: true, version: false, client: false, maven: true, assets: false },
++    note: '只镜像版本清单和 Maven 依赖；版本 JSON、客户端、资源文件回退 BMCLAPI',
++  },
++  {
++    id: 'ustc',
++    name: '中科大镜像（USTC）',
++    base: 'https://mirrors.ustc.edu.cn/bmclapi',
++    layout: 'maven-root',
++    caps: { maven: true },
++    note: '只镜像 Minecraft Maven 依赖（库、Forge、Fabric）',
++  },
++  {
++    id: 'lzu',
++    name: '兰州大学镜像（LZU）',
++    base: 'https://mirrors.lzu.edu.cn/bmclapi',
++    layout: 'maven-root',
++    caps: { maven: true },
++    note: 'BMCLAPI Maven 目录镜像',
++  },
++  {
++    id: 'hernet',
++    name: '河南教育网镜像（HERNET）',
++    base: 'https://mirrors.ha.edu.cn/bmclapi',
++    layout: 'maven-root',
++    caps: { maven: true },
++    note: 'BMCLAPI Maven 目录镜像',
++  },
++  {
++    id: 'nju',
++    name: '南京大学镜像（NJU）',
++    base: 'https://mirrors.nju.edu.cn/bmclapi',
++    layout: 'maven-root',
++    caps: { maven: true },
++    note: 'BMCLAPI Maven 目录镜像',
++  },
++  {
++    id: 'hit',
++    name: '哈尔滨工业大学镜像（HIT）',
++    base: 'https://mirrors.hit.edu.cn/bmclapi',
++    layout: 'maven-root',
++    caps: { maven: true },
++    note: 'BMCLAPI Maven 目录镜像',
++  },
++  {
++    id: 'zju',
++    name: '浙江大学镜像（ZJU）',
++    base: 'https://mirrors.zju.edu.cn/bmclapi',
++    layout: 'maven-root',
++    caps: { maven: true },
++    note: 'BMCLAPI Maven 目录镜像',
++  },
++  {
++    id: 'sjtu',
++    name: '上海交通大学镜像（SJTU）',
++    base: 'https://mirror.sjtu.edu.cn/bmclapi',
++    layout: 'maven-root',
++    caps: { maven: true },
++    note: 'BMCLAPI Maven 目录镜像',
++  },
++  {
++    id: 'qlu',
++    name: '齐鲁工业大学镜像（QLU）',
++    base: 'https://mirrors.qlu.edu.cn/bmclapi',
++    layout: 'maven-root',
++    caps: { maven: true },
++    note: 'BMCLAPI Maven 目录镜像',
++  },
++  {
++    id: 'nyist',
++    name: '南阳理工学院镜像（NYIST）',
++    base: 'https://mirrors.nyist.edu.cn/bmclapi',
++    layout: 'maven-root',
++    caps: { maven: true },
++    note: 'BMCLAPI Maven 目录镜像',
++  },
++  {
++    id: 'cernet',
++    name: '教育网联合镜像（MirrorZ 自动调度）',
++    base: 'https://mirrors.cernet.edu.cn/bmclapi',
++    layout: 'maven-root',
++    caps: { maven: true },
++    note: '自动跳转到离你最近的校园镜像；只镜像 Maven 依赖',
++  },
+ ];
++const DOWNLOAD_SOURCE_MAP = new Map(DOWNLOAD_SOURCE_DEFS.map((def) => [def.id, def]));
++const DEFAULT_SOURCE_ORDER = [
++  'bmclapi',
++  'hkmc',
++  'custom',
++  'ustc',
++  'lzu',
++  'hernet',
++  'nju',
++  'hit',
++  'zju',
++  'qlu',
++  'sjtu',
++  'nyist',
++  'cernet',
++];
++
++let customMirrorUrl = '';
++let sourceRanking = null;
++
++function normalizeMirrorBase(value) {
++  let text = String(value == null ? '' : value).trim();
++  if (!text) return '';
++  if (text.length > 1000) return '';
++  try {
++    const url = new URL(text);
++    if (url.protocol !== 'http:' && url.protocol !== 'https:') return '';
++    url.hash = '';
++    url.search = '';
++    text = url.href.replace(/\/+$/, '');
++    return text;
++  } catch {
++    return '';
++  }
++}
++
++function normalizeSourceId(value) {
++  const raw = String(value == null ? '' : value)
++    .trim()
++    .toLowerCase();
++  if (!raw) return 'auto';
++  if (raw === 'mirror') return 'bmclapi';
++  if (raw === 'auto' || raw === 'official' || raw === 'custom') return raw;
++  return DOWNLOAD_SOURCE_MAP.has(raw) ? raw : 'auto';
++}
++
++function isKnownSource(value) {
++  const raw = String(value == null ? '' : value)
++    .trim()
++    .toLowerCase();
++  return raw === 'mirror' || raw === 'auto' || raw === 'official' || raw === 'custom' || DOWNLOAD_SOURCE_MAP.has(raw);
++}
++
++function setCustomMirror(value) {
++  customMirrorUrl = normalizeMirrorBase(value);
++}
++
++function getCustomMirror() {
++  return customMirrorUrl;
++}
++
++function sanitizeProbe(probe) {
++  if (!probe || typeof probe !== 'object' || !probe.ok) {
++    return { ok: false, error: String(probe?.error || '不可用').slice(0, 200) };
++  }
++  return {
++    ok: true,
++    ms: Math.max(0, Math.round(Number(probe.ms) || 0)),
++    kbps: Math.max(0, Number(probe.kbps) || 0),
++    bytes: Math.max(0, Number(probe.bytes) || 0),
++    status: Number(probe.status) || 0,
++    url: String(probe.url || '').slice(0, 1000),
++  };
++}
++
++function sanitizeSourceRanking(value) {
++  if (!value || typeof value !== 'object' || !Array.isArray(value.results)) return null;
++  const results = [];
++  for (const row of value.results.slice(0, 40)) {
++    if (!row || typeof row !== 'object') continue;
++    const id = String(row.id || '');
++    if (!id) continue;
++    const probes = {};
++    for (const kind of ['meta', 'maven']) {
++      if (row.probes && row.probes[kind]) probes[kind] = sanitizeProbe(row.probes[kind]);
++    }
++    results.push({
++      id,
++      name: String(row.name || '').slice(0, 100),
++      base: String(row.base || '').slice(0, 1000),
++      ok: Boolean(row.ok),
++      probes,
++    });
++  }
++  return {
++    at: Number(value.at) || 0,
++    customBase: normalizeMirrorBase(value.customBase || ''),
++    results,
++  };
++}
++
++function setSourceRanking(value) {
++  sourceRanking = sanitizeSourceRanking(value);
++}
++
++function getSourceRanking() {
++  return sourceRanking;
++}
++
++function getSourceDefs(customUrl = customMirrorUrl) {
++  const defs = DOWNLOAD_SOURCE_DEFS.slice();
++  const base = normalizeMirrorBase(customUrl);
++  if (base) {
++    defs.push({
++      id: 'custom',
++      name: '自定义镜像',
++      base,
++      layout: 'custom',
++      caps: { ...ALL_SOURCE_CAPS },
++      note: base,
++    });
++  }
++  return defs;
++}
++
++function getDownloadSources({ customUrl = customMirrorUrl } = {}) {
++  const base = normalizeMirrorBase(customUrl);
++  return [
++    { id: 'auto', name: '自动（测速选最快）', note: '按上次测速结果排序，失败自动回退' },
++    { id: 'official', name: 'Mojang 官方', note: '直连官方源' },
++    ...DOWNLOAD_SOURCE_DEFS.map((def) => ({ id: def.id, name: def.name, note: def.note })),
++    {
++      id: 'custom',
++      name: '自定义镜像',
++      note: base ? base : '填写自定义镜像地址后启用',
++    },
++  ];
++}
++
++function sourceLabel(value, customUrl = customMirrorUrl) {
++  const id = normalizeSourceId(value);
++  if (id === 'auto') return '自动（测速选最快）';
++  if (id === 'official') return 'Mojang 官方';
++  if (id === 'custom') return normalizeMirrorBase(customUrl) ? '自定义镜像' : '自定义镜像（未配置）';
++  return DOWNLOAD_SOURCE_MAP.get(id)?.name || '自动（测速选最快）';
++}
++
++function sourceSupports(def, kind) {
++  return Boolean(def && def.caps && def.caps[kind]);
++}
++
++/** 识别官方地址属于哪类资源；不认识的地址不套镜像。 */
++function classifyDownloadUrl(rawUrl) {
++  let url;
++  try {
++    url = new URL(rawUrl);
++  } catch {
++    return null;
++  }
++  const host = url.hostname.toLowerCase();
++  const path = url.pathname + url.search;
++  if (host === 'piston-meta.mojang.com' || host === 'launchermeta.mojang.com' || host === 'launcher.mojang.com') {
++    if (/^\/mc\/game\/version_manifest/.test(url.pathname)) return { kind: 'meta', path };
++    if (/^\/v1\/objects\//.test(url.pathname)) return { kind: 'client', path };
++    return { kind: 'version', path };
++  }
++  if (host === 'piston-data.mojang.com') return { kind: 'client', path };
++  if (host === 'resources.download.minecraft.net') return { kind: 'assets', path };
++  if (host === 'libraries.minecraft.net') return { kind: 'maven', path };
++  if (host === 'maven.minecraftforge.net') return { kind: 'maven', path };
++  if (host === 'files.minecraftforge.net') {
++    const cleanPath = url.pathname.replace(/^\/maven(?=\/)/, '') + url.search;
++    return { kind: 'maven', path: cleanPath };
++  }
++  if (host === 'maven.neoforged.net') {
++    const cleanPath = url.pathname.replace(/^\/(releases|snapshots)(?=\/)/, '') + url.search;
++    if (/^\/api(?:\/|$)/.test(cleanPath)) return { kind: 'other', path: cleanPath };
++    return { kind: 'maven', path: cleanPath };
++  }
++  if (host === 'maven.fabricmc.net' || host === 'maven.quiltmc.org') {
++    return { kind: 'maven', path };
++  }
++  return { kind: 'other', path };
++}
++
++/** 一个源定义可以生成的一个或多个镜像地址（自定义源可能同时尝试两种布局）。 */
++function mirrorUrls(def, rawUrl, info = classifyDownloadUrl(rawUrl)) {
++  if (!info || info.kind === 'other' || !sourceSupports(def, info.kind)) return [];
++  const base = String(def.base || '').replace(/\/+$/, '');
++  if (!base) return [];
++  const join = (p) => `${base}${p.startsWith('/') ? p : `/${p}`}`;
++  if (def.layout === 'bmclapi') {
++    if (info.kind === 'maven') return [join(`/maven${info.path}`)];
++    if (info.kind === 'assets') return [join(`/assets${info.path}`)];
++    return [join(info.path)];
++  }
++  if (def.layout === 'maven-root') {
++    if (info.kind !== 'maven') return [];
++    // 这些高校镜像只同步 BMCLAPI 的常用 Maven 子集，com/mojang/* 实测 404。
++    // 跳过它们，避免每个 com/mojang 库都先打一轮 404 再回退 BMCLAPI。
++    if (/^\/com\/mojang\//i.test(info.path)) return [];
++    return [join(info.path)];
++  }
++  if (def.layout === 'custom') {
++    if (info.kind === 'maven') {
++      if (/\/maven$/i.test(base)) return [join(info.path)];
++      if (/\/bmclapi$/i.test(base)) return [join(info.path), join(`/maven${info.path}`)];
++      return [join(`/maven${info.path}`), join(info.path)];
++    }
++    if (info.kind === 'assets') return [join(`/assets${info.path}`)];
++    return [join(info.path)];
++  }
++  return [];
++}
+ 
+ function mirrorUrl(url) {
+-  for (const [re, base] of MIRROR_RULES) {
+-    if (re.test(url)) return url.replace(re, base);
+-  }
+-  return null;
+-}
+-
+-/** 返回按优先顺序尝试的 URL 列表。source: auto | official | mirror */
+-function candidates(url, source = 'auto') {
+-  const m = mirrorUrl(url);
+-  if (!m) return [url];
+-  if (source === 'official') return [url];
+-  if (source === 'mirror') return [m, url];
+-  return [m, url];
++  const info = classifyDownloadUrl(url);
++  const def = DOWNLOAD_SOURCE_DEFS[0];
++  return mirrorUrls(def, url, info)[0] || null;
++}
++
++function rankedSourceIds(kind, defs) {
++  if (!sourceRanking || !Array.isArray(sourceRanking.results)) return [];
++  const probeKind = kind === 'maven' ? 'maven' : 'meta';
++  const rows = [];
++  for (const row of sourceRanking.results) {
++    if (!row || !row.ok || !row.probes) continue;
++    const probe = row.probes[probeKind];
++    if (!probe || !probe.ok) continue;
++    const def = defs.find((item) => item.id === row.id && item.base === row.base);
++    if (!def || !sourceSupports(def, kind)) continue;
++    rows.push({
++      id: row.id,
++      kbps: Number(probe.kbps) || 0,
++      ms: Number(probe.ms) || Number.MAX_SAFE_INTEGER,
++    });
++  }
++  rows.sort((a, b) => b.kbps - a.kbps || a.ms - b.ms);
++  return rows.map((row) => row.id);
++}
++
++function defaultSourceIds(kind, defs) {
++  return defs
++    .filter((def) => sourceSupports(def, kind))
++    .sort((a, b) => {
++      const ia = DEFAULT_SOURCE_ORDER.indexOf(a.id);
++      const ib = DEFAULT_SOURCE_ORDER.indexOf(b.id);
++      return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib);
++    })
++    .map((def) => def.id);
++}
++
++function orderedSourceIds(source, kind, customUrl) {
++  const defs = getSourceDefs(customUrl);
++  const wanted = normalizeSourceId(source);
++  if (wanted === 'official') return [];
++  const out = [];
++  const push = (id) => {
++    if (id && !out.includes(id)) out.push(id);
++  };
++  if (wanted !== 'auto') push(wanted);
++  for (const id of rankedSourceIds(kind, defs)) push(id);
++  for (const id of defaultSourceIds(kind, defs)) push(id);
++  return out.filter((id) => {
++    const def = defs.find((item) => item.id === id);
++    return def && sourceSupports(def, kind);
++  });
++}
++
++/** 返回按优先顺序尝试的 URL 列表。source: auto | official | mirror | bmclapi | 高校/自定义源 id */
++function candidates(url, source = 'auto', options = {}) {
++  const info = classifyDownloadUrl(url);
++  if (!info || info.kind === 'other') return [url];
++  if (normalizeSourceId(source) === 'official') return [url];
++  const customUrl = options.customUrl !== undefined ? options.customUrl : customMirrorUrl;
++  const defs = getSourceDefs(customUrl);
++  const out = [];
++  for (const id of orderedSourceIds(source, info.kind, customUrl)) {
++    const def = defs.find((item) => item.id === id);
++    if (!def) continue;
++    for (const candidate of mirrorUrls(def, url, info)) {
++      if (!out.includes(candidate)) out.push(candidate);
++    }
++  }
++  if (!out.includes(url)) out.push(url);
++  return out;
++}
++
++/** 下载一个很小的字节区间，测量首包延迟与吞吐。用于镜像测速。 */
++async function measureDownloadUrl(url, { timeout = 8000, bytes = 256 * 1024, expectManifest = false } = {}) {
++  const started = Date.now();
++  let firstByteAt = 0;
++  try {
++    const { res, url: finalUrl } = await httpRequest(url, {
++      timeout,
++      acceptPartial: true,
++      headers: { Range: `bytes=0-${Math.max(0, bytes - 1)}` },
++    });
++    const contentType = String(res.headers && res.headers['content-type'] || '').toLowerCase();
++    if (contentType.includes('text/html')) {
++      res.destroy();
++      return {
++        ok: false,
++        status: res.statusCode || 0,
++        error: '返回了 HTML 页面，不是镜像文件',
++        url: finalUrl,
++        ms: Date.now() - started,
++      };
++    }
++    let received = 0;
++    const chunks = expectManifest ? [] : null;
++    for await (const chunk of res) {
++      if (!firstByteAt) firstByteAt = Date.now();
++      received += chunk.length;
++      if (chunks) chunks.push(chunk);
++      if (received >= bytes) break;
++    }
++    res.destroy();
++    if (!received) {
++      return {
++        ok: false,
++        status: res.statusCode || 0,
++        error: '响应为空',
++        url: finalUrl,
++        ms: Date.now() - started,
++      };
++    }
++    if (chunks) {
++      try {
++        const parsed = JSON.parse(Buffer.concat(chunks).toString('utf8'));
++        if (!parsed || !Array.isArray(parsed.versions)) throw new Error('缺少 versions 字段');
++      } catch (e) {
++        return {
++          ok: false,
++          status: res.statusCode || 0,
++          error: `返回的不是有效版本清单：${e.message}`,
++          url: finalUrl,
++          ms: Date.now() - started,
++        };
++      }
++    }
++    const totalMs = Math.max(1, Date.now() - started);
++    return {
++      ok: true,
++      status: res.statusCode || 0,
++      ms: firstByteAt ? Math.max(0, firstByteAt - started) : totalMs,
++      totalMs,
++      bytes: received,
++      kbps: received / 1024 / (totalMs / 1000),
++      url: finalUrl,
++    };
++  } catch (e) {
++    return {
++      ok: false,
++      status: Number(e.status) || 0,
++      error: String(e.message || e).slice(0, 200),
++      url,
++      ms: Date.now() - started,
++    };
++  }
++}
++
++async function measureMirrorCandidateUrls(urls, opts) {
++  let last = null;
++  for (const url of urls) {
++    const result = await measureDownloadUrl(url, opts);
++    if (result.ok) return result;
++    last = result;
++  }
++  return last || { ok: false, error: '没有可用的镜像地址' };
++}
++
++async function mapLimit(items, limit, fn) {
++  const results = new Array(items.length);
++  let next = 0;
++  const worker = async () => {
++    while (true) {
++      const index = next;
++      next += 1;
++      if (index >= items.length) return;
++      results[index] = await fn(items[index], index);
++    }
++  };
++  await Promise.all(Array.from({ length: Math.min(Math.max(1, limit), items.length || 1) }, () => worker()));
++  return results;
++}
++
++/** 测量所有可用下载源。返回结构可直接保存进 config.sourceRanking。 */
++async function measureSources({ customUrl = customMirrorUrl, timeout = 8000, sources = null } = {}) {
++  const defs = getSourceDefs(customUrl).filter((def) => !sources || sources.includes(def.id));
++  const results = await mapLimit(defs, 4, async (def) => {
++    const probes = {};
++    if (sourceSupports(def, 'meta')) {
++      probes.meta = await measureMirrorCandidateUrls(mirrorUrls(def, MANIFEST_PROBE_URL), {
++        timeout,
++        bytes: 1024 * 1024,
++        expectManifest: true,
++      });
++    }
++    if (sourceSupports(def, 'maven')) {
++      probes.maven = await measureMirrorCandidateUrls(mirrorUrls(def, MAVEN_PROBE_URL), {
++        timeout,
++        bytes: 256 * 1024,
++      });
++    }
++    const ok = Object.values(probes).some((probe) => probe.ok);
++    return { id: def.id, name: def.name, base: def.base, ok, probes };
++  });
++  return { at: Date.now(), customBase: normalizeMirrorBase(customUrl), results };
+ }
+ 
+ // 哪些 Content-Type 的错误正文值得回显。下载失败时服务器常常返回 HTML 错误页，
+@@ -539,24 +1036,38 @@
+ }
+ 
+ /**
+- * 把一次请求的最终地址解析出来（跟随 302 到真实节点）。
++ * 在候选源里找第一个真正支持 Range（返回 206）的地址，同时解析 302 到最终节点。
+  *
+  * BMCLAPI 每个资源都会 302 到一个随机节点，如果每个分片都各跳一次，
+  * 光是握手就把速度吃光了。这里只解析一次，后面所有分片直接打最终地址。
++ * 高校镜像里有些对 Range 返回 200 全量（例如 USTC），不能用于分片，跳过它，
++ * 不能让所有分片先失败一轮再退回单连接。
+  */
+-async function resolveFinalUrl(url, { timeout = 60000, signal = null } = {}) {
+-  await downloadSlots.acquire();
+-  try {
+-    const { res, url: finalUrl } = await httpRequest(url, {
+-      timeout,
+-      acceptPartial: true,
+-      headers: { Range: 'bytes=0-0' },
+-    });
+-    res.resume();
+-    return finalUrl;
+-  } finally {
+-    downloadSlots.release();
+-  }
++async function resolveSegmentSource(urls, { timeout = 60000, signal = null } = {}) {
++  let lastErr = null;
++  for (const url of urls) {
++    if (signal?.aborted) throw new Error('已取消');
++    await downloadSlots.acquire();
++    try {
++      const { res, url: finalUrl } = await httpRequest(url, {
++        timeout,
++        acceptPartial: true,
++        headers: { Range: 'bytes=0-0' },
++      });
++      const status = res.statusCode || 0;
++      if (status === 206) {
++        res.resume();
++        return { url: finalUrl, sourceUrl: url };
++      }
++      res.destroy();
++      lastErr = new Error(`服务器不支持分片下载（Range 返回 ${status}）`);
++    } catch (e) {
++      lastErr = e;
++    } finally {
++      downloadSlots.release();
++    }
++  }
++  throw lastErr || new Error('没有支持分片下载的源');
+ }
+ 
+ /** 从 URL 拉一个字节区间写进已打开的句柄 */
+@@ -619,12 +1130,18 @@
+   beginTransfer(dest, total);
+   const handle = await fsp.open(tmp, 'w');
+ 
+-  // 重定向只解析一次，之后所有分片直接打最终节点
++  // 先挑出支持 206 的源并解析重定向，之后所有分片直接打最终节点。
+   let target = urls[0];
++  let segmentSource = urls[0];
+   try {
+-    target = await resolveFinalUrl(urls[0], { timeout, signal });
+-  } catch {
+-    /* 解析失败就直接用原地址 */
++    const resolved = await resolveSegmentSource(urls, { timeout, signal });
++    target = resolved.url;
++    segmentSource = resolved.sourceUrl || urls[0];
++  } catch (e) {
++    await handle.close().catch(() => {});
++    await fsp.rm(tmp, { force: true }).catch(() => {});
++    endTransfer(dest);
++    throw new Error(`分片下载失败：${e.message}`);
+   }
+ 
+   const report = () => {
+@@ -641,8 +1158,8 @@
+       const seg = plan[next];
+       next += 1;
+       if (!seg) return;
+-      // 一个分片最多试 3 次（退避），最终节点不行再退回原始地址
+-      const targets = target !== urls[0] ? [target, urls[0]] : [urls[0]];
++      // 一个分片最多试 3 次（退避），最终节点不行再退回原始源地址
++      const targets = target !== segmentSource ? [target, segmentSource] : [segmentSource];
+       let lastErr = null;
+       let done = false;
+       for (const url of targets) {
+@@ -899,10 +1416,11 @@
+             emit();
+           },
+         });
+-        for (const task of res.ok) {
+-          done += 1;
+-          bytes += Number(task.size) || 0;
+-        }
++        // onProgress 已经把 aria2 完成的文件计进 done/bytes；这里按最终成功列表
++        // 「对齐」而不是再累加一遍（否则 1 个文件会显示成 2/1）。
++        // 失败的文件会被重新交给内置引擎，不能把它们的半截字节留在进度里。
++        done = res.ok.length;
++        bytes = res.ok.reduce((sum, task) => sum + (Number(task.size) || 0), 0);
+         emit(true);
+         if (!res.failed.length) {
+           return { done, bytes, totalBytes };
+@@ -912,6 +1430,9 @@
+         // aria2 起不来 / 全挂：整批退回内置引擎，并把原因记下来供日志排查
+         this.lastAria2Error = e;
+         pendingTasks = tasks;
++        done = 0;
++        bytes = 0;
++        for (const task of pendingTasks) task._lastReceived = 0;
+       }
+     }
+ 
+@@ -928,6 +1449,8 @@
+             sha1: task.sha1,
+             size: task.size,
+             source: task.source,
++            alternates: Array.isArray(task.alternates) ? task.alternates : [],
++            verifyExisting: Boolean(task.verifyExisting),
+             signal: task.signal,
+             onProgress: (p) => {
+               const delta = p.received - (task._lastReceived || 0);
+@@ -983,6 +1506,20 @@
+ module.exports = {
+   USER_AGENT,
+   DEFAULT_TIMEOUT,
++  DOWNLOAD_SOURCE_DEFS,
++  normalizeSourceId,
++  isKnownSource,
++  normalizeMirrorBase,
++  setCustomMirror,
++  getCustomMirror,
++  setSourceRanking,
++  getSourceRanking,
++  sanitizeSourceRanking,
++  getDownloadSources,
++  sourceLabel,
++  classifyDownloadUrl,
++  measureSources,
++  measureDownloadUrl,
+   mirrorUrl,
+   candidates,
+   httpRequest,
+diff --git a/src/main/windows.js b/src/main/windows.js
+--- a/src/main/windows.js
++++ b/src/main/windows.js
+@@ -114,10 +114,9 @@
+       status: { width: 460, height: 620, minWidth: 360, minHeight: 420, title: '系统状态' },
+       logs: { width: 720, height: 560, minWidth: 420, minHeight: 320, title: '软件日志' },
+       app: { width: 520, height: 600, minWidth: 380, minHeight: 400, title: '软件状态' },
+-      // 遥测条与日志流原先钉在主窗口的右栏/底栏里，2026-12-06 用户要求「一个小窗归一个管」，
+-      // 拆成独立窗口：主窗口只留功能区 + 主区，这两块想盯就单独摆到副屏。
+-      tele: { width: 340, height: 620, minWidth: 280, minHeight: 320, title: '遥测' },
+-      trace: { width: 820, height: 340, minWidth: 460, minHeight: 200, title: '日志流' },
++      // 四个监控窗口现在各管一个方向：整机状态 / 启动器进程 / 启动器日志 / 游戏日志。
++      tele: { width: 420, height: 620, minWidth: 360, minHeight: 320, title: '进程遥测' },
++      trace: { width: 820, height: 420, minWidth: 460, minHeight: 220, title: '游戏日志' },
+     };
+     const preset = presets[kind];
+     if (!preset) throw new Error(`未知面板：${kind}`);
+diff --git a/src/preload/index.js b/src/preload/index.js
+--- a/src/preload/index.js
++++ b/src/preload/index.js
+@@ -30,8 +30,9 @@
+ removeInstance: (versionId) => call('instance:remove', versionId),
+ openExternal: (url) => call('app:open-external', url),
+ openFolder: (kind) => call('app:open-folder', kind),
+-showItem: (target) => call('app:show-item', target),
+-openLogFile: () => call('system:open-log-file'),
++  showItem: (target) => call('app:show-item', target),
++  openLogFile: () => call('system:open-log-file'),
++  openGameLogFile: () => call('system:open-game-log-file'),
+ licenses: () => call('app:licenses'),
+ licenseText: (relPath) => call('app:license-text', relPath),
+ onLog: (cb) => on('app:log', cb),
+@@ -95,17 +96,20 @@
+ open: (folder, versionId) => call('saves:open', folder, versionId),
+ },
+ modpacks: {
+-inspect: (file) => call('modpacks:inspect', file),
+-chooseAndImport: () => call('modpacks:choose-and-import'),
+-export: (versionId) => call('modpacks:export', versionId),
+-onProgress: (cb) => on('modpacks:progress', cb),
++  inspect: (file) => call('modpacks:inspect', file),
++  chooseAndImport: () => call('modpacks:choose-and-import'),
++  chooseAndImportFull: () => call('modpacks:choose-and-import-full'),
++  export: (versionId) => call('modpacks:export', versionId),
++  exportFull: (versionId) => call('modpacks:export-full', versionId),
++  onProgress: (cb) => on('modpacks:progress', cb),
+ },
+ importers: {
+ scan: () => call('importers:scan'),
+ run: (source, options) => call('importers:run', source, options),
+ },
+ download: {
+-onStats: (cb) => on('download:stats', cb),
++  onStats: (cb) => on('download:stats', cb),
++  measureSources: () => call('download:measure-sources'),
+ },
+ lan: {
+ start: () => call('lan:start'),
+@@ -188,9 +192,11 @@
+ close: (kind) => call('panel:close', kind),
+ },
+ diagnostics: {
+-stats: () => call('diag:stats'),
+-logs: (lines) => call('diag:logs', lines),
+-app: () => call('diag:app'),
++  stats: () => call('diag:stats'),
++  logs: (lines) => call('diag:logs', lines),
++  gameLog: (lines) => call('diag:gamelog', lines),
++  appMetrics: () => call('diag:appmetrics'),
++  app: () => call('diag:app'),
+ },
+ easytier: {
+ status: () => call('easytier:status'),
+@@ -206,4 +212,4 @@
+ isMaximized: () => call('window:is-maximized'),
+ onMaximized: (cb) => on('window:maximized', cb),
+ },
+-});                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               +});                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               
+diff --git a/src/renderer/css/app.css b/src/renderer/css/app.css
+--- a/src/renderer/css/app.css
++++ b/src/renderer/css/app.css
+@@ -1786,6 +1786,51 @@
+ .java-row .major {
+   color: var(--accent);
+   font-family: var(--mono);
++}
++
++.source-speed-list {
++  display: flex;
++  flex-direction: column;
++  gap: 5px;
++  margin-top: 8px;
++}
++
++.speed-row {
++  display: flex;
++  align-items: center;
++  justify-content: space-between;
++  gap: 12px;
++  padding: 7px 10px;
++  border-radius: 9px;
++  border: 1px solid var(--line);
++  background: rgba(0, 0, 0, 0.16);
++  font-size: 10.5px;
++}
++
++.speed-row.fastest {
++  border-color: rgba(126, 231, 135, 0.32);
++  background: rgba(126, 231, 135, 0.06);
++}
++
++.speed-name {
++  flex: 0 1 auto;
++  min-width: 0;
++  color: var(--text);
++  overflow: hidden;
++  text-overflow: ellipsis;
++  white-space: nowrap;
++}
++
++.speed-detail {
++  flex: 1 1 auto;
++  min-width: 0;
++  text-align: right;
++  color: var(--muted-2);
++  font-family: var(--mono);
++  font-size: 9.5px;
++  overflow: hidden;
++  text-overflow: ellipsis;
++  white-space: nowrap;
+ }
+ 
+ .about-grid {
+diff --git a/src/renderer/js/deck.js b/src/renderer/js/deck.js
+--- a/src/renderer/js/deck.js
++++ b/src/renderer/js/deck.js
+@@ -5,7 +5,7 @@
+  * 这里只做新界面特有的四件事：
+  *   1）把左边栏重组成可折叠的「功能区」树（分组、编号、当前项高亮）；
+  *   2）顶栏搜索栏：中文 / 全拼 / 空格分词拼音 / 首字母 / 英文，命中后跳页或开独立面板；
+- *   3）遥测 / 日志流各开独立小窗（panel 的 kind=tele / kind=trace）——用户要求「一个小窗归一个管」，
++ *   3）进程遥测 / 游戏日志各开独立小窗（panel 的 kind=tele / kind=trace）——用户要求「一个小窗归一个管」，
+  *      主窗只留功能区 + 主区，2026-12-06 拆的；
+  *   4）背景数据流画布：把真实日志画在窗口背后。
+  */
+@@ -292,7 +292,7 @@
+ 
+ /* ───────────────────────── 独立面板 ───────────────────────── */
+ 
+-const PANEL_LABEL = { status: '系统状态', logs: '软件日志', app: '软件状态', tele: '遥测', trace: '日志流' };
++const PANEL_LABEL = { status: '系统状态', logs: '软件日志', app: '软件状态', tele: '进程遥测', trace: '游戏日志' };
+ 
+ async function openPanel(kind, label) {
+   const name = label || PANEL_LABEL[kind] || kind;
+@@ -340,12 +340,13 @@
+ 
+ function flattenStats(s) {
+   const pct = (v) => `${v == null ? '—' : `${Math.round(v)}%`}`;
++  const netKnown = s.net && typeof s.net.rxBps === 'number' && typeof s.net.txBps === 'number';
+   return {
+     CPU: pct(s.cpuPercent),
+     内存: `${pct(s.memUsedPercent)}（${(s.memTotal / 1073741824).toFixed(1)} GiB 总）`,
+     负载: `${s.load1?.toFixed?.(2) ?? '—'} / ${s.cores} 核`,
+-    磁盘剩余: s.disk ? `${(s.disk.free / 1073741824).toFixed(1)} GiB` : '—',
+-    网络: s.net ? `↓${(s.net.rxBps / 1024).toFixed(0)} KiB/s ↑${(s.net.txBps / 1024).toFixed(0)} KiB/s` : '—',
++    磁盘剩余: s.disk ? `${s.disk.mount ? `${s.disk.mount} ` : ''}${(s.disk.free / 1073741824).toFixed(1)} GiB` : '—',
++    网络: netKnown ? `↓${(s.net.rxBps / 1024).toFixed(0)} KiB/s ↑${(s.net.txBps / 1024).toFixed(0)} KiB/s` : '—',
+     进程: `pid ${s.proc?.pid} · RSS ${(s.proc?.rss / 1048576).toFixed(0)} MiB`,
+     主机: `${s.hostname} · ${s.platform}/${s.arch}`,
+   };
+@@ -369,8 +370,8 @@
+ }
+ 
+ /* ───────────────── 操作记录 + 背景数据流 ─────────────────
+- * 2026-12-06：用户要求「一个小窗归一个管」——原先钉在右栏的遥测条和钉在底栏的
+- * 日志流都已拆成独立窗口（panel 的 kind=tele / kind=trace），主窗不再画这两块。
++ * 2026-12-06：用户要求「一个小窗归一个管」——原先钉在右栏的遥测条和钉在底栏的日志流
++ * 都已拆成独立窗口；现在 tele 管启动器进程，trace 管游戏日志（launcher.log 仍在软件日志）。
+  * 这里只留一条后台数据流给背景画布用，并把操作写进控制台方便排查。
+  */
+ 
+@@ -418,7 +419,7 @@
+ function boot() {
+   buildRail();
+   // 起始的几条「操作状态」，别让面板一开始空着
+-  logOp('界面', 'DECK 外壳已加载：功能区 + 主区（遥测 / 日志流已在独立窗口）');
++  logOp('界面', 'DECK 外壳已加载：功能区 + 主区（进程遥测 / 游戏日志已在独立窗口）');
+   logOp('索引', `${ITEMS.length} 个条目可搜索（中文 / 拼音 / 英文）`);
+   watchBusy();
+   wirePanels();
+diff --git a/src/renderer/js/pages/download.js b/src/renderer/js/pages/download.js
+--- a/src/renderer/js/pages/download.js
++++ b/src/renderer/js/pages/download.js
+@@ -20,7 +20,7 @@
+     <div class="page-head">
+       <div>
+         <h1>下载中心</h1>
+-        <p>Mojang 官方版本清单 · 支持 BMCLAPI 镜像加速 · 原版 / Fabric / Forge</p>
++        <p>Mojang 官方版本清单 · 支持 BMCLAPI / 高校镜像加速与自定义镜像 · 原版 / Fabric / Forge</p>
+       </div>
+       <div class="page-head-actions">
+         <button class="btn" data-action="refresh-manifest">${icon('refresh')}刷新清单</button>
+@@ -113,8 +113,12 @@
+         <div class="section-head" style="margin-bottom:8px"><div class="section-title">${icon('box')}<h2>整合包</h2></div></div>
+         <p class="hint" style="line-height:1.6;margin:0 0 10px">
+           导入 Modrinth 的 <span class="mono">.mrpack</span>：自动装好对应 Minecraft + 加载器，再把 mods / 配置放进独立实例目录，不污染现有版本。
++          同目录下已经下好的同名 mod/光影会校验后直接复用，不重复下载；也可以导入「完整整合包 zip」，把游戏版本、依赖库、资源、实例和 Java 一起离线恢复。
+         </p>
+-        <button class="btn" data-action="import-modpack">${icon('download')}导入整合包</button>
++        <div style="display:flex;gap:8px;flex-wrap:wrap">
++          <button class="btn" data-action="import-modpack" title="导入 Modrinth .mrpack，同目录下已有的同名文件会校验后复用">${icon('download')}导入整合包（.mrpack）</button>
++          <button class="btn" data-action="import-modpack-full" title="导入完整整合包 .zip：实例、版本、libraries、assets 和 Java 一起恢复，不联网下载">${icon('box')}导入完整整合包（.zip）</button>
++        </div>
+         <div class="hint" id="modpack-progress" style="margin-top:8px"></div>
+       </div>
+     </div>
+@@ -235,15 +239,25 @@
+   offModpackProgress = ctx.api.modpacks?.onProgress?.((p) => {
+     if (modpackProgress) modpackProgress.textContent = `${p.label || '导入中'}${p.percent ? ` · ${Math.round(p.percent)}%` : ''}`;
+   });
+-  root.querySelector('[data-action="import-modpack"]')?.addEventListener('click', async (e) => {
+-    const btn = e.currentTarget;
+-    btn.disabled = true;
++  const modpackButtons = [...root.querySelectorAll('[data-action="import-modpack"],[data-action="import-modpack-full"]')];
++  let modpackBusy = false;
++  const setModpackBusy = (busy) => {
++    modpackBusy = busy;
++    for (const button of modpackButtons) button.disabled = busy;
++  };
++  const runModpackImport = async (btn, importer) => {
++    if (modpackBusy) return;
++    setModpackBusy(true);
+     if (modpackProgress) modpackProgress.textContent = '正在读取整合包…';
+     try {
+-      const res = await ctx.api.modpacks.chooseAndImport();
+-      if (!res) return;
+-      if (modpackProgress) modpackProgress.textContent = `已导入：${res.name}（版本 ${res.versionId}）`;
+-      toast(`整合包「${res.name}」已导入并选中版本 ${res.versionId}`, 'success', 7000);
++      const res = await importer();
++      if (!res) {
++        if (modpackProgress) modpackProgress.textContent = '';
++        return;
++      }
++      const reused = res.localReused ? ` · 本地复用 ${res.localReused} 个文件` : '';
++      if (modpackProgress) modpackProgress.textContent = `已导入：${res.name}（版本 ${res.versionId}${reused}）`;
++      toast(`整合包「${res.name}」已导入并选中版本 ${res.versionId}${reused}`, 'success', 7000);
+       await ctx.api.config.update({ selectedVersionId: res.versionId });
+       ctx.state.instanceGameDirs = null; // 版本页下次进入时重新拉隔离状态
+       await ctx.refreshConfig?.();
+@@ -252,7 +266,13 @@
+       if (modpackProgress) modpackProgress.textContent = '';
+       toast(err.message, 'error', 8000);
+     } finally {
+-      btn.disabled = false;
+-    }
+-  });
++      setModpackBusy(false);
++    }
++  };
++  root.querySelector('[data-action="import-modpack"]')?.addEventListener('click', (e) =>
++    runModpackImport(e.currentTarget, () => ctx.api.modpacks.chooseAndImport())
++  );
++  root.querySelector('[data-action="import-modpack-full"]')?.addEventListener('click', (e) =>
++    runModpackImport(e.currentTarget, () => ctx.api.modpacks.chooseAndImportFull())
++  );
+ }
+diff --git a/src/renderer/js/pages/home.js b/src/renderer/js/pages/home.js
+--- a/src/renderer/js/pages/home.js
++++ b/src/renderer/js/pages/home.js
+@@ -148,9 +148,7 @@
+             <div class="stat-row"><span>游戏目录</span><span title="${esc(state.config?.gameDir || '')}">${esc(
+               shortenPath(state.config?.gameDir || '—')
+             )}</span></div>
+-            <div class="stat-row"><span>下载源</span><span>${
+-              state.config?.downloadSource === 'official' ? 'Mojang 官方' : state.config?.downloadSource === 'mirror' ? 'BMCLAPI 镜像' : '自动（镜像优先）'
+-            }</span></div>
++            <div class="stat-row"><span>下载源</span><span>${esc(downloadSourceName(state))}</span></div>
+             <div class="stat-row"><span>Java</span><span>${state.config?.javaPath ? '自定义' : '自动检测 / 下载'}</span></div>
+           </div>
+         </div>
+@@ -259,3 +257,18 @@
+   for (const ch of String(name || '')) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+   return hash % 360;
+ }
++
++const SOURCE_LABEL_FALLBACK = {
++  auto: '自动（测速选最快）',
++  official: 'Mojang 官方',
++  bmclapi: 'BMCLAPI 镜像',
++  mirror: 'BMCLAPI 镜像',
++  custom: '自定义镜像',
++};
++
++function downloadSourceName(state) {
++  const id = state.config?.downloadSource || 'auto';
++  const choices = state.info?.downloadSources;
++  const found = Array.isArray(choices) ? choices.find((item) => item.id === id) : null;
++  return found?.name || SOURCE_LABEL_FALLBACK[id] || id;
++}
+diff --git a/src/renderer/js/pages/mods.js b/src/renderer/js/pages/mods.js
+--- a/src/renderer/js/pages/mods.js
++++ b/src/renderer/js/pages/mods.js
+@@ -23,7 +23,8 @@
+       <div><h1>Mod 管理</h1><p>把 .jar 放进 mods 文件夹，或直接从 Modrinth 安装</p></div>
+       <div class="page-head-actions">
+         <button class="btn" data-action="open-folder">${icon('folder')}Mods 文件夹</button>
+-        <button class="btn" data-action="export-modpack">${icon('box')}导出整合包</button>
++        <button class="btn" data-action="export-modpack" title="只导出 mods / config / 资源包 / 光影 / 选项（zip）">${icon('box')}导出 Mods 包</button>
++        <button class="btn" data-action="export-full" title="导出为 .zip 压缩包：实例、版本、libraries、assets 和 Java 运行时">${icon('box')}导出完整整合包（.zip）</button>
+         <button class="btn" data-action="check-updates" ${moddable ? '' : 'disabled'}>${icon('refresh')}检查更新</button>
+         <button class="btn btn-primary" data-action="add">${icon('plus')}添加本地 Mod</button>
+       </div>
+@@ -218,6 +219,21 @@
+       toast(err.message, 'error', 8000);
+     } finally {
+       btn.disabled = false;
++    }
++  });
++  root.querySelector('[data-action="export-full"]')?.addEventListener('click', async (e) => {
++    const btn = e.currentTarget;
++    const old = btn.innerHTML;
++    btn.disabled = true;
++    btn.innerHTML = spinner('导出中');
++    try {
++      const res = await ctx.api.modpacks.exportFull(versionId);
++      if (res) toast(`完整整合包压缩包已导出：${res.targetZip || res.targetDir}`, 'success', 9000);
++    } catch (err) {
++      toast(err.message, 'error', 9000);
++    } finally {
++      btn.disabled = false;
++      btn.innerHTML = old;
+     }
+   });
+ 
+diff --git a/src/renderer/js/pages/multiplayer.js b/src/renderer/js/pages/multiplayer.js
+--- a/src/renderer/js/pages/multiplayer.js
++++ b/src/renderer/js/pages/multiplayer.js
+@@ -504,7 +504,15 @@
+         toast('正在打开安装程序…', 'info', 2500);
+         try {
+           const r = await ctx.api.bundled.install(card.dataset.vpn);
+-          if (r?.ok) toast('安装程序已运行，装完回来点「重新检测」', 'success', 5000);
++          if (r?.ok) {
++            toast(
++              r.rebootRequired
++                ? '安装完成，需要重启电脑后再点「重新检测」'
++                : '安装程序已运行，装完回来点「重新检测」',
++              'success',
++              5000
++            );
++          }
+           else toast(r?.error || '安装没有启动', 'error');
+         } catch (e) {
+           toast(e.message, 'error');
+diff --git a/src/renderer/js/pages/settings.js b/src/renderer/js/pages/settings.js
+--- a/src/renderer/js/pages/settings.js
++++ b/src/renderer/js/pages/settings.js
+@@ -9,6 +9,17 @@
+   const memPct = Math.round(((mem - 512) / (32768 - 512)) * 100);
+   const account = accounts.find((a) => a.id === config?.selectedAccountId) || accounts[0];
+   const paths = ctx.state.paths;
++  const downloadSources =
++    Array.isArray(info?.downloadSources) && info.downloadSources.length
++      ? info.downloadSources
++      : [
++          { id: 'auto', name: '自动（测速选最快）' },
++          { id: 'official', name: 'Mojang 官方' },
++          { id: 'bmclapi', name: 'BMCLAPI 官方镜像' },
++          { id: 'custom', name: '自定义镜像' },
++        ];
++  const currentDownloadSource = config?.downloadSource || 'auto';
++  const customDownloadSource = config?.customDownloadSource || '';
+ 
+   return `<div class="page">
+     <div class="page-head">
+@@ -91,7 +102,7 @@
+ 
+       <section class="panel settings-card">
+         <h2>${icon('coffee')}Java</h2>
+-        <p class="card-desc">不指定时会按版本自动选择 Java 8 / 17 / 21，缺失时自动下载 Temurin JRE。</p>
++        <p class="card-desc">不指定时会按版本自动选择 Java 8 / 17 / 21，缺失时自动下载 Temurin JRE（优先南大 / 南阳理工 / 清华 TUNA 镜像，失败回退官方）。</p>
+         <div class="setting-row">
+           <div class="setting-label"><strong>当前 Java</strong><span>${esc(config?.javaPath || '自动检测 / 自动下载')}</span></div>
+           <div class="setting-control">
+@@ -107,17 +118,38 @@
+ 
+       <section class="panel settings-card">
+         <h2>${icon('download')}下载</h2>
+-        <p class="card-desc">国内网络建议保留“自动（镜像优先）”，镜像失败会自动回退 Mojang 官方源。</p>
+-        <div class="setting-row">
+-          <div class="setting-label"><strong>下载源</strong><span>BMCLAPI 只代理文件，不接触账号</span></div>
++        <p class="card-desc">镜像只代理文件，不接触账号。自动模式按测速结果选最快源，失败会依次换源，最后回退 Mojang 官方。清华 TUNA 主要镜像 Java（Adoptium），Minecraft 游戏文件由 BMCLAPI 和高校 BMCLAPI 镜像提供。</p>
++        <div class="setting-row">
++          <div class="setting-label"><strong>下载源</strong><span>选一个固定源，或让自动模式按实测速度选择</span></div>
+           <div class="setting-control">
+             <select class="select" id="download-source">
+-              <option value="auto" ${config?.downloadSource === 'auto' ? 'selected' : ''}>自动（镜像优先）</option>
+-              <option value="mirror" ${config?.downloadSource === 'mirror' ? 'selected' : ''}>BMCLAPI 镜像</option>
+-              <option value="official" ${config?.downloadSource === 'official' ? 'selected' : ''}>Mojang 官方</option>
++              ${downloadSources
++                .map(
++                  (source) =>
++                    `<option value="${esc(source.id)}" ${
++                      source.id === currentDownloadSource ? 'selected' : ''
++                    }>${esc(source.name)}</option>`
++                )
++                .join('')}
+             </select>
+           </div>
+         </div>
++        <div class="setting-row">
++          <div class="setting-label"><strong>自定义镜像地址</strong><span>兼容 BMCLAPI 根地址或高校 BMCLAPI 文件镜像，例如 https://mirrors.ustc.edu.cn/bmclapi；输入后自动保存</span></div>
++          <div class="setting-control wide">
++            <input class="input" id="custom-download-source" placeholder="https://mirror.example.com 或 https://…/bmclapi" value="${esc(
++              customDownloadSource
++            )}" spellcheck="false" autocomplete="off" />
++            <div class="hint" id="custom-source-hint" style="margin-top:5px">${
++              customDownloadSource ? '已自动保存' : '留空则不使用自定义镜像'
++            }</div>
++          </div>
++        </div>
++        <div class="setting-row">
++          <div class="setting-label"><strong>镜像测速</strong><span>同时测版本清单和依赖库，结果会保存，自动模式按速度排序</span></div>
++          <div class="setting-control"><button class="btn btn-sm" data-action="speed-test">测速</button></div>
++        </div>
++        <div id="source-speed-list" class="source-speed-list"></div>
+         <div class="setting-row">
+           <div class="setting-label"><strong>并发下载数</strong><span>网络不稳定时调低到 8</span></div>
+           <div class="setting-control"><input class="input" id="download-concurrency" type="number" min="1" max="32" value="${esc(
+@@ -296,6 +328,72 @@
+       toast(e.message, 'error');
+       throw e;
+     }
++  };
++
++  const renderSourceSpeed = (box, data) => {
++    if (!box) return;
++    let results = (data?.results || []).filter(Boolean);
++    const currentCustom = String(ctx.state.config?.customDownloadSource || '').trim().replace(/\/+$/, '');
++    // 自定义地址改过之后，旧测速里的 custom 行已经不对应当前地址，不再展示。
++    if (data?.customBase && currentCustom !== data.customBase) {
++      results = results.filter((row) => row.id !== 'custom');
++    }
++    if (!results.length) {
++      box.innerHTML = '';
++      return;
++    }
++    const fastestBy = {};
++    for (const kind of ['meta', 'maven']) {
++      const rows = results
++        .filter((row) => row.probes?.[kind]?.ok)
++        .sort(
++          (a, b) =>
++            (Number(b.probes[kind].kbps) || 0) - (Number(a.probes[kind].kbps) || 0) ||
++            (Number(a.probes[kind].ms) || 0) - (Number(b.probes[kind].ms) || 0)
++        );
++      if (rows[0]) fastestBy[kind] = rows[0].id;
++    }
++    const at = data?.at
++      ? new Date(data.at).toLocaleString('zh-CN', {
++          hour12: false,
++          month: '2-digit',
++          day: '2-digit',
++          hour: '2-digit',
++          minute: '2-digit',
++        })
++      : '';
++    box.innerHTML =
++      `<div class="hint" style="margin:8px 0 2px">${
++        at ? `测速于 ${esc(at)} · ` : ''
++      }自动模式会优先用最快的可用源；失败会自动回退</div>` +
++      results
++        .map((row) => {
++          const parts = [];
++          for (const [label, key] of [
++            ['清单', 'meta'],
++            ['依赖', 'maven'],
++          ]) {
++            const probe = row.probes?.[key];
++            if (!probe) continue;
++            parts.push(
++              probe.ok
++                ? `${label} ${Math.round(Number(probe.kbps) || 0)} KB/s · ${Math.round(Number(probe.ms) || 0)} ms`
++                : `${label} 不可用`
++            );
++          }
++          const badges = [];
++          if (fastestBy.meta === row.id) badges.push('清单最快');
++          if (fastestBy.maven === row.id) badges.push('依赖最快');
++          return `<div class="speed-row ${badges.length ? 'fastest' : ''}">
++            <span class="speed-name">${esc(row.name || row.id)}${badges
++              .map((badge) => ` <span class="badge badge-release">${esc(badge)}</span>`)
++              .join('')}</span>
++            <span class="speed-detail" title="${esc(parts.join(' · '))}">${esc(
++              parts.length ? parts.join(' · ') : '未测试'
++            )}</span>
++          </div>`;
++        })
++        .join('');
+   };
+ 
+   root.querySelector('[data-action="add-account"]')?.addEventListener('click', async () => {
+@@ -377,7 +475,158 @@
+   root.querySelector('#game-height')?.addEventListener('change', (e) =>
+     save({ gameHeight: Math.max(480, Math.min(4320, Number(e.target.value) || 720)) })
+   );
+-  root.querySelector('#download-source')?.addEventListener('change', (e) => save({ downloadSource: e.target.value }, false));
++  root.querySelector('#download-source')?.addEventListener('change', async (e) => {
++    const select = e.target;
++    const value = select.value;
++    let customValue = '';
++    if (value === 'custom') {
++      customValue = String(root.querySelector('#custom-download-source')?.value || '').trim();
++      if (!customValue || !/^https?:\/\//i.test(customValue)) {
++        toast('先在下面填写自定义镜像地址，再选择自定义镜像', 'warn', 3500);
++        select.value = ctx.state.config?.downloadSource || 'auto';
++        return;
++      }
++    }
++    try {
++      await save(value === 'custom' ? { downloadSource: value, customDownloadSource: customValue } : { downloadSource: value }, false);
++      if (value === 'custom' && customHint) {
++        customHint.textContent = '已自动保存';
++        customHint.style.color = '';
++      }
++    } catch {
++      select.value = ctx.state.config?.downloadSource || 'auto';
++    }
++  });
++
++  // 自定义镜像地址：输入停顿后自动保存，失焦/回车也会立即保存。
++  const customInput = root.querySelector('#custom-download-source');
++  const customHint = root.querySelector('#custom-source-hint');
++  let customTimer = null;
++  let lastSavedCustom = String(customInput?.value || '')
++    .trim()
++    .replace(/\/+$/, '');
++  let queuedCustom = lastSavedCustom;
++  let customSavePromise = null;
++  const saveCustomSource = async (showToast = false) => {
++    if (customTimer) {
++      clearTimeout(customTimer);
++      customTimer = null;
++    }
++    const rawValue = String(customInput?.value || '').trim();
++    if (rawValue && !/^https?:\/\/\S+$/i.test(rawValue)) {
++      if (customHint) {
++        customHint.textContent = '地址需要以 http:// 或 https:// 开头';
++        customHint.style.color = 'var(--danger)';
++      }
++      if (showToast) toast('镜像地址需要以 http:// 或 https:// 开头', 'error');
++      return false;
++    }
++    const value = rawValue.replace(/\/+$/, '');
++    if (value === lastSavedCustom) {
++      if (customSavePromise) return customSavePromise;
++      return true;
++    }
++    if (value === queuedCustom && customSavePromise) return customSavePromise;
++    queuedCustom = value;
++    const patch = { customDownloadSource: value };
++    if (!value && (ctx.state.config?.downloadSource || 'auto') === 'custom') {
++      patch.downloadSource = 'auto';
++    }
++    const run = (async () => {
++      try {
++        const next = await save(patch, false);
++        lastSavedCustom = next.customDownloadSource || value;
++        queuedCustom = lastSavedCustom;
++        if (patch.downloadSource) {
++          const select = root.querySelector('#download-source');
++          if (select) select.value = next.downloadSource || 'auto';
++        }
++        if (customHint) {
++          customHint.textContent = value ? '已自动保存' : '留空则不使用自定义镜像';
++          customHint.style.color = '';
++        }
++        // 地址变了，旧测速里的 custom 行不再对应当前地址；内置源结果仍有效。
++        renderSourceSpeed(root.querySelector('#source-speed-list'), ctx.state.sourceSpeed);
++        return true;
++      } catch (e) {
++        queuedCustom = lastSavedCustom;
++        if (customHint) {
++          customHint.textContent = `保存失败：${e.message}`;
++          customHint.style.color = 'var(--danger)';
++        }
++        if (showToast) toast(e.message, 'error');
++        return false;
++      } finally {
++        if (customSavePromise === run) customSavePromise = null;
++      }
++    })();
++    customSavePromise = run;
++    return run;
++  };
++  customInput?.addEventListener('input', () => {
++    const value = String(customInput.value || '').trim();
++    if (customTimer) {
++      clearTimeout(customTimer);
++      customTimer = null;
++    }
++    if (customHint) customHint.style.color = '';
++    if (!value) {
++      if (customHint) customHint.textContent = '正在自动保存…';
++      customTimer = setTimeout(() => saveCustomSource(false), 650);
++      return;
++    }
++    if (!/^https?:\/\/\S+$/i.test(value)) {
++      if (customHint) {
++        customHint.textContent = '地址需要以 http:// 或 https:// 开头';
++        customHint.style.color = 'var(--danger)';
++      }
++      return;
++    }
++    if (customHint) customHint.textContent = '输入后自动保存…';
++    customTimer = setTimeout(() => saveCustomSource(false), 650);
++  });
++  // change 在失焦且值变化时触发；不再额外监听 blur，避免二次保存。
++  customInput?.addEventListener('change', () => saveCustomSource(true));
++
++  const speedBtn = root.querySelector('[data-action="speed-test"]');
++  speedBtn?.addEventListener('click', async () => {
++    if (speedBtn.disabled) return;
++    const oldText = speedBtn.textContent;
++    speedBtn.disabled = true;
++    speedBtn.textContent = '测速中…';
++    // 点测速前先把输入框里还没落盘的自定义地址保存掉，避免用到旧的地址。
++    const saved = await saveCustomSource(false);
++    if (!saved) {
++      speedBtn.disabled = false;
++      speedBtn.textContent = oldText;
++      toast('自定义镜像地址不合法，没有开始测速', 'warn', 3200);
++      return;
++    }
++    const box = root.querySelector('#source-speed-list');
++    if (box) box.innerHTML = `<div class="hint" style="margin-top:8px">${spinner('正在测试各镜像…')}</div>`;
++    try {
++      const data = await ctx.api.download.measureSources();
++      ctx.state.sourceSpeed = data;
++      if (ctx.state.config) ctx.state.config.sourceRanking = data;
++      renderSourceSpeed(box, data);
++      const anyOk = (data?.results || []).some((row) => row && row.ok);
++      toast(
++        anyOk ? '测速完成，自动模式会优先选择最快的可用源' : '测速完成，但没有可用源，请检查网络',
++        anyOk ? 'success' : 'warn',
++        3200
++      );
++    } catch (e) {
++      if (box) {
++        box.innerHTML = `<div class="hint" style="margin-top:8px;color:var(--danger)">测速失败：${esc(
++          e.message
++        )}</div>`;
++      }
++      toast(e.message, 'error');
++    } finally {
++      speedBtn.disabled = false;
++      speedBtn.textContent = oldText;
++    }
++  });
+   root.querySelector('#download-concurrency')?.addEventListener('change', (e) =>
+     save({ downloadConcurrency: Math.max(1, Math.min(32, Number(e.target.value) || 16)) })
+   );
+@@ -553,6 +802,9 @@
+       toast(err.message, 'error');
+     }
+   });
++  const cachedSpeed = ctx.state.sourceSpeed || ctx.state.config?.sourceRanking;
++  if (cachedSpeed && !ctx.state.sourceSpeed) ctx.state.sourceSpeed = cachedSpeed;
++  renderSourceSpeed(root.querySelector('#source-speed-list'), cachedSpeed);
+   detect();
+ 
+   if (config?.closeAfterLaunch) {
+diff --git a/src/renderer/js/panel.js b/src/renderer/js/panel.js
+--- a/src/renderer/js/panel.js
++++ b/src/renderer/js/panel.js
+@@ -13,8 +13,8 @@
+ const kind = params.get('kind') || 'status';
+ const byId = (id) => document.getElementById(id);
+ 
+-const TITLES = { status: '系统状态', logs: '软件日志', app: '软件状态', tele: '遥测', trace: '日志流' };
+-const KINDS = { status: 'TELEMETRY', logs: 'LOG STREAM', app: 'RUNTIME', tele: 'TELEMETRY', trace: 'TRACE' };
++const TITLES = { status: '系统状态', logs: '软件日志', app: '软件状态', tele: '进程遥测', trace: '游戏日志' };
++const KINDS = { status: 'TELEMETRY', logs: 'LOG STREAM', app: 'RUNTIME', tele: 'PROCESSES', trace: 'GAME LOG' };
+ 
+ const main = byId('pnl-main');
+ const statusLine = byId('pnl-status');
+@@ -80,21 +80,22 @@
+   const diskFree = s.disk ? s.disk.free : null;
+   const diskPct = s.disk ? 100 - (s.disk.free / s.disk.total) * 100 : null;
+   const netRate = (s.net?.rxBps || 0) + (s.net?.txBps || 0);
++  const netKnown = s.net && typeof s.net.rxBps === 'number' && typeof s.net.txBps === 'number';
+ 
+   const set = (id, v) => {
+     const el = byId(id);
+     if (el) el.innerHTML = v;
+   };
+   set('s-cpu', `${cpu.toFixed(0)}<small>%</small>`);
+-  set('s-load', `负载 ${(s.load1 ?? 0).toFixed(2)} · ${s.cores} 核`);
++  set('s-load', `负载 ${s.load1 == null ? '—' : Number(s.load1).toFixed(2)} · ${s.cores} 核`);
+   set('s-mem', `${mem.toFixed(0)}<small>%</small>`);
+   set('s-mem-sub', `${fmtBytes(s.memTotal - s.memFree)} / ${fmtBytes(s.memTotal)}`);
+   set('s-disk', diskPct == null ? '—' : `${diskPct.toFixed(0)}<small>%</small>`);
+-  set('s-disk-sub', diskFree == null ? '未取到' : `剩余 ${fmtBytes(diskFree)}`);
+-  set('s-net', `${fmtBytes(netRate)}<small>/s</small>`);
++  set('s-disk-sub', diskFree == null ? '未取到' : `${s.disk?.mount ? `${esc(s.disk.mount)} · ` : ''}剩余 ${fmtBytes(diskFree)}`);
++  set('s-net', netKnown ? `${fmtBytes(netRate)}<small>/s</small>` : '—');
+   set(
+     's-net-sub',
+-    s.net ? `↓ ${fmtBytes(s.net.rxBps)}/s · ↑ ${fmtBytes(s.net.txBps)}/s` : '未取到（需要 /proc/net/dev）'
++    netKnown ? `↓ ${fmtBytes(s.net.rxBps)}/s · ↑ ${fmtBytes(s.net.txBps)}/s` : '未取到（当前系统不支持）'
+   );
+ 
+   const rows = byId('s-rows');
+@@ -102,7 +103,7 @@
+     rows.innerHTML = [
+       ['主机', `${s.hostname || '—'} · ${s.platform}/${s.arch}`],
+       ['处理器', s.model || '—'],
+-      ['进程', s.proc ? `pid ${s.proc.pid} · RSS ${fmtBytes(s.proc.rss)} · 堆 ${fmtBytes(s.proc.heapUsed)}` : '—'],
++      ['进程', s.proc ? `pid ${s.proc.pid}${typeof s.proc.cpuPercent === 'number' ? ` · CPU ${s.proc.cpuPercent.toFixed(1)}%` : ''} · RSS ${fmtBytes(s.proc.rss)} · 堆 ${fmtBytes(s.proc.heapUsed)}` : '—'],
+       ['启动器已运行', s.proc ? fmtDuration(s.proc.uptimeSec) : '—'],
+       ['系统已运行', fmtDuration(s.osUptimeSec)],
+       ['采样时刻', new Date(s.at).toLocaleTimeString('zh-CN', { hour12: false })],
+@@ -173,13 +174,20 @@
+   });
+ }
+ 
++function logTimeText(t) {
++  if (!t) return '';
++  const d = new Date(t);
++  if (!Number.isNaN(d.getTime())) return d.toLocaleTimeString('zh-CN', { hour12: false });
++  return String(t);
++}
++
+ function paintLogs() {
+   const view = byId('log-view');
+   if (!view) return;
+   const rows = lastLines.filter((l) => logLevel === 'all' || (l.level || 'info') === logLevel);
+   view.innerHTML = rows
+     .map((l) => {
+-      const time = l.time ? new Date(l.time).toLocaleTimeString('zh-CN', { hour12: false }) : '';
++      const time = logTimeText(l.time);
+       return `<div class="log-line ${esc(l.level || 'info')}"><span class="t">${esc(time)}</span><span class="lv">${esc(
+         (l.level || 'info').toUpperCase()
+       )}</span><span class="m">${esc(l.text || '')}</span></div>`;
+@@ -202,90 +210,135 @@
+   }
+ }
+ 
+-/* ───────────── 遥测（独立窗口） ─────────────
+- * 从主窗口右栏搬出来的：原来遥测条钉在 DECK 主窗右侧，用户要求「一个小窗归一个管」。
+- * 数据源不变，还是 api.diagnostics.stats()。
++/* ───────────── 进程遥测（独立窗口） ─────────────
++ * 只管启动器自己的 Electron 进程和游戏运行状态；整机 CPU / 内存 / 磁盘 / 网络在「系统状态」。
++ * 数据源：app.getAppMetrics() + launch:status + diagnostics.stats()（只取整机内存作占比分母）。
+  */
+ 
+ function renderTeleShell() {
+   main.innerHTML = `
+     <div class="telx-spark"><canvas id="telx-canvas"></canvas>
+-      <div class="telx-spark-meta"><span id="telx-cpu-line">CPU —</span><span id="telx-mem-line">MEM —</span></div>
++      <div class="telx-spark-meta"><span id="telx-cpu-line">启动器 CPU —</span><span id="telx-mem-line">内存 —</span></div>
+     </div>
+     <div class="telx-bars">
+-      ${['cpu', 'mem', 'disk', 'net']
++      ${['cpu', 'mem', 'state']
+         .map(
+           (k) => `<div class="telx-bar">
+-            <div class="telx-bar-top"><span>${k.toUpperCase()}</span><b id="telx-${k}-val">—</b></div>
++            <div class="telx-bar-top"><span>${k === 'cpu' ? '启动器 CPU' : k === 'mem' ? '启动器内存' : '游戏进程'}</span><b id="telx-${k}-val">—</b></div>
+             <div class="telx-track"><i id="telx-${k}"></i></div>
+           </div>`
+         )
+         .join('')}
+     </div>
+-    <div class="telx-facts">
+-      <div><span>主机</span><b id="telx-host">—</b></div>
+-      <div><span>核心</span><b id="telx-cores">—</b></div>
+-      <div><span>进程</span><b id="telx-proc">—</b></div>
+-      <div><span>启动器运行</span><b id="telx-uptime">—</b></div>
+-      <div><span>系统运行</span><b id="telx-os">—</b></div>
+-    </div>`;
++    <div class="telx-facts" id="telx-game"></div>
++    <div class="telx-facts" id="telx-procs" style="margin-top:8px"></div>`;
+   spark = new Sparkline(byId('telx-canvas'), { capacity: 80 });
+ }
+ 
+-function paintTele(s) {
+-  if (!s) return;
+-  const cpu = s.cpuPercent ?? s.loadPercent ?? 0;
+-  const mem = s.memUsedPercent ?? 0;
+-  const diskUsage = s.disk ? 100 - (s.disk.free / s.disk.total) * 100 : 0;
+-  const netRate = (s.net?.rxBps || 0) + (s.net?.txBps || 0);
+-
++const PROC_TYPE = {
++  Browser: '主进程',
++  Tab: '渲染进程',
++  GPU: 'GPU 进程',
++  Utility: '工具进程',
++  Zygote: '辅助进程',
++};
++
++function paintTele(data) {
++  if (!data) return;
++  const metrics = Array.isArray(data.metrics) ? data.metrics : [];
++  const game = data.game || {};
++  const stats = data.stats || {};
++  const totalCpu = metrics.reduce((sum, p) => sum + (Number(p.cpu?.percentCPUUsage) || 0), 0);
++  const totalMem = metrics.reduce((sum, p) => sum + (Number(p.memory?.workingSetSize) || 0), 0) * 1024;
++  const memShare = stats.memTotal > 0 ? (totalMem / stats.memTotal) * 100 : 0;
++  const gameRunning = Boolean(game.running);
+   const bar = (id, pct, text) => {
+     const el = byId(`telx-${id}`);
+     const val = byId(`telx-${id}-val`);
+     if (el) el.style.width = `${Math.max(0, Math.min(100, pct || 0))}%`;
+     if (val) val.textContent = text;
+   };
+-  bar('cpu', cpu, `${cpu.toFixed(0)}%`);
+-  bar('mem', mem, `${mem.toFixed(0)}%`);
+-  bar('disk', diskUsage, s.disk ? `剩 ${fmtBytes(s.disk.free)}` : '—');
+-  bar('net', Math.min(100, (netRate / (8 * 1024 * 1024)) * 100), s.net ? `${fmtBytes(netRate)}/s` : '—');
++  bar('cpu', totalCpu, `${totalCpu.toFixed(1)}%`);
++  bar('mem', memShare, `${fmtBytes(totalMem)} · ${memShare.toFixed(1)}%`);
++  bar('state', gameRunning ? 100 : 0, gameRunning ? '运行中' : '未运行');
+ 
+   // 注意：进度条的填充元素也叫 telx-cpu / telx-mem，这里的文字行必须用 -line 后缀，
+   // 否则 getElementById 会抓到重复 id 里的第一个（曾把宽度写成 0% 导致进度条不涨）。
+   const cpuLine = byId('telx-cpu-line');
+-  if (cpuLine) cpuLine.textContent = `CPU ${cpu.toFixed(0)}% · 负载 ${(s.load1 ?? 0).toFixed(2)}`;
++  if (cpuLine) cpuLine.textContent = `启动器 CPU ${totalCpu.toFixed(1)}%`;
+   const memLine = byId('telx-mem-line');
+-  if (memLine) memLine.textContent = `MEM ${mem.toFixed(0)}% · ${fmtBytes((s.memTotal || 0) - (s.memFree || 0))}`;
+-
+-  const set = (id, text) => {
++  if (memLine) memLine.textContent = `内存 ${fmtBytes(totalMem)} · ${memShare.toFixed(1)}%`;
++
++  const setHtml = (id, html) => {
+     const el = byId(id);
+-    if (el) el.textContent = text;
++    if (el) el.innerHTML = html;
+   };
+-  set('telx-host', s.hostname || '—');
+-  set('telx-cores', `${s.cores ?? '—'} 核`);
+-  set('telx-proc', s.proc ? `pid ${s.proc.pid} · ${fmtBytes(s.proc.rss)}` : '—');
+-  set('telx-uptime', s.proc ? fmtDuration(s.proc.uptimeSec) : '—');
+-  set('telx-os', fmtDuration(s.osUptimeSec));
+-  spark?.push(cpu, mem);
+-  setStatus(`采样 ${new Date(s.at || Date.now()).toLocaleTimeString('zh-CN', { hour12: false })} · 每 1.2 秒`);
++  const row = ([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`;
++  setHtml(
++    'telx-game',
++    [
++      ['游戏', gameRunning ? `运行中 · ${game.versionId || '—'}` : '未运行'],
++      ['游戏 PID', game.pid ? String(game.pid) : '—'],
++      ['已运行', gameRunning && game.startedAt ? fmtDuration(Math.floor((Date.now() - game.startedAt) / 1000)) : '—'],
++      ['启动器进程', `${metrics.length} 个`],
++    ]
++      .map(row)
++      .join('')
++  );
++  const order = { Browser: 0, Tab: 1, GPU: 2, Utility: 3 };
++  const procs = [...metrics].sort((a, b) => {
++    const d = (order[a.type] ?? 9) - (order[b.type] ?? 9);
++    return d || (Number(b.cpu?.percentCPUUsage) || 0) - (Number(a.cpu?.percentCPUUsage) || 0);
++  });
++  setHtml(
++    'telx-procs',
++    procs.length
++      ? procs
++          .map((p) => {
++            const type = PROC_TYPE[p.type] || p.type || '进程';
++            const name = p.name || p.serviceName ? ` · ${p.name || p.serviceName}` : '';
++            return row([
++              `${type}${name} · pid ${p.pid}`,
++              `CPU ${(Number(p.cpu?.percentCPUUsage) || 0).toFixed(1)}% · ${fmtBytes((Number(p.memory?.workingSetSize) || 0) * 1024)}`,
++            ]);
++          })
++          .join('')
++      : row(['启动器进程', '未取到'])
++  );
++  spark?.push(totalCpu, memShare);
++  setStatus(`启动器 ${metrics.length} 个进程 · 每 1.2 秒刷新`);
++}
++
++async function readTelemetry() {
++  const [metrics, game, stats] = await Promise.allSettled([
++    api?.diagnostics?.appMetrics?.(),
++    api?.launch?.status?.(),
++    api?.diagnostics?.stats?.(),
++  ]);
++  return {
++    metrics: metrics.status === 'fulfilled' ? metrics.value || [] : [],
++    game: game.status === 'fulfilled' ? game.value || null : null,
++    stats: stats.status === 'fulfilled' ? stats.value || null : null,
++  };
+ }
+ 
+ async function tickTele() {
+-  let s = null;
++  let data = null;
+   try {
+-    s = await api?.diagnostics?.stats?.();
++    data = await readTelemetry();
+   } catch {
+-    s = null;
+-  }
+-  paintTele(s || demoStatus());
+-}
+-
+-/* ───────────── 日志流（独立窗口） ─────────────
+- * 从主窗口底栏 TRACE 搬出来的：只显示最近若干行，自动跟随最新，不抢焦点。
++    data = null;
++  }
++  paintTele(data || {});
++}
++
++/* ───────────── 游戏日志（独立窗口） ─────────────
++ * 显示最近一次 Minecraft 运行的输出（实例 logs 下的 aurora-*.log / latest.log）。
++ * 启动器自己的 launcher.log 在「软件日志」。
+  */
+ 
+ const traceLines = [];
+-const TRACE_LIMIT = 200;
++const TRACE_LIMIT = 300;
+ 
+ function renderTraceShell() {
+   main.innerHTML = `
+@@ -309,9 +362,16 @@
+ function paintTrace() {
+   const view = byId('trx-view');
+   if (!view) return;
++  if (!traceLines.length) {
++    const count = byId('trx-count');
++    if (count) count.textContent = '0 行';
++    view.innerHTML =
++      '<div class="log-line raw"><span class="m">还没有游戏日志。启动一次游戏后，这里会实时显示最近输出。</span></div>';
++    return;
++  }
+   view.innerHTML = traceLines
+     .map((l) => {
+-      const time = l.time ? new Date(l.time).toLocaleTimeString('zh-CN', { hour12: false }) : '';
++      const time = logTimeText(l.time);
+       return `<div class="log-line ${esc(l.level || 'info')}"><span class="t">${esc(time)}</span><span class="lv">${esc(
+         (l.level || 'info').toUpperCase()
+       )}</span><span class="m">${esc(l.text || '')}</span></div>`;
+@@ -324,11 +384,15 @@
+ 
+ async function tickTrace() {
+   try {
+-    const data = await api?.diagnostics?.logs?.(TRACE_LIMIT);
++    const data = await api?.diagnostics?.gameLog?.(TRACE_LIMIT);
+     traceLines.length = 0;
+     (data?.lines || []).forEach((l) => traceLines.push(l));
+     paintTrace();
+-    setStatus(`${data?.file || 'launcher.log'} · ${fmtBytes(data?.size || 0)} · 1.5 秒刷新`);
++    if (data?.error) {
++      setStatus(data.error);
++    } else {
++      setStatus(`${data?.file || '游戏日志'} · ${fmtBytes(data?.size || 0)} · 1.5 秒刷新`);
++    }
+     if (metaLine) metaLine.textContent = data?.mtime ? new Date(data.mtime).toLocaleString('zh-CN') : '';
+   } catch (e) {
+     setStatus(`读日志失败：${e.message}`);
+@@ -363,7 +427,7 @@
+         选中版本: info.selectedVersionId || '未选择',
+         账号: (info.accounts || []).map((a) => a.name).join('、') || '未登录',
+         内存: info.memoryMB ? `${(info.memoryMB / 1024).toFixed(1)} GB` : '—',
+-        下载源: info.downloadSource,
++        下载源: info.downloadSourceLabel || info.downloadSource,
+         下载引擎: info.downloadEngine,
+         界面: info.uiVariant,
+       },
+@@ -437,8 +501,8 @@
+       extraBtn.classList.add('wide');
+       extraBtn.textContent = '复制快照';
+       extraBtn.addEventListener('click', async () => {
+-        const s = await api?.diagnostics?.stats?.();
+-        await api?.system?.copyText?.(JSON.stringify(s || demoStatus(), null, 2));
++        const data = await readTelemetry();
++        await api?.system?.copyText?.(JSON.stringify(data, null, 2));
+         setStatus('快照已复制到剪贴板');
+       });
+     }
+@@ -450,7 +514,13 @@
+       extraBtn.hidden = false;
+       extraBtn.classList.add('wide');
+       extraBtn.textContent = '打开日志文件';
+-      extraBtn.addEventListener('click', () => api?.app?.openLogFile?.());
++      extraBtn.addEventListener('click', async () => {
++        try {
++          await api?.app?.openGameLogFile?.();
++        } catch (e) {
++          setStatus(e.message || '还没有游戏日志');
++        }
++      });
+     }
+     renderTraceShell();
+     tickTrace();
+diff --git a/src/renderer/js/ui/registry.js b/src/renderer/js/ui/registry.js
+--- a/src/renderer/js/ui/registry.js
++++ b/src/renderer/js/ui/registry.js
+@@ -133,7 +133,7 @@
+     en: 'System status',
+     panel: 'status',
+     icon: 'cpu',
+-    desc: 'CPU / 内存 / 磁盘 / 网络吞吐，独立面板窗口',
++    desc: '整机 CPU / 内存 / 磁盘 / 网络吞吐，独立面板窗口',
+     keywords: ['系统', '状态', '性能', 'cpu', 'memory', 'disk', 'telemetry', 'status'],
+   },
+   {
+@@ -143,28 +143,28 @@
+     en: 'Logs',
+     panel: 'logs',
+     icon: 'clock',
+-    desc: '启动器运行日志实时流，独立面板窗口',
++    desc: '启动器自身运行日志（launcher.log），支持级别过滤',
+     keywords: ['日志', 'log', 'launcher.log', '排错', 'trace'],
+   },
+   {
+     id: 'panel-tele',
+     group: 'system',
+-    label: '遥测',
+-    en: 'Telemetry',
++    label: '进程遥测',
++    en: 'Processes',
+     panel: 'tele',
+-    icon: 'cpu',
+-    desc: 'CPU / 内存 / 磁盘 / 吞吐竖条，独立小窗（可拖到副屏）',
+-    keywords: ['遥测', 'telemetry', '监控', 'cpu', 'mem', '磁盘', '网络', '独立窗口'],
++    icon: 'layers',
++    desc: '启动器主进程 / 渲染 / GPU / 工具进程占用，以及游戏运行状态',
++    keywords: ['进程', '遥测', 'process', 'electron', 'cpu', 'mem', '游戏', '独立窗口'],
+   },
+   {
+     id: 'panel-trace',
+     group: 'system',
+-    label: '日志流',
+-    en: 'Trace',
++    label: '游戏日志',
++    en: 'Game log',
+     panel: 'trace',
+     icon: 'zap',
+-    desc: '最近日志实时滚动，独立小窗（自动跟随最新）',
+-    keywords: ['日志流', 'trace', '滚动', 'tail', '实时', '独立窗口'],
++    desc: '最近一次 Minecraft 运行的输出日志，实时跟随（实例 logs）',
++    keywords: ['游戏日志', 'game log', 'minecraft', 'latest.log', 'aurora', '实时', '日志', '独立窗口'],
+   },
+   {
+     id: 'panel-app',
+diff --git a/test/bundled-install.test.js b/test/bundled-install.test.js
+new file mode 100644
+--- /dev/null
++++ b/test/bundled-install.test.js
+@@ -0,0 +1,42 @@
++'use strict';
++
++const test = require('node:test');
++const assert = require('node:assert');
++const bundled = require('../src/main/launcher/bundled.js');
++
++test('winQuoteArg 只给需要保护的参数加引号', () => {
++  assert.equal(bundled.winQuoteArg('C:\\ZeroTier\\ZeroTierOne.msi'), 'C:\\ZeroTier\\ZeroTierOne.msi');
++  assert.equal(
++    bundled.winQuoteArg('C:\\Program Files\\aurora-mc-launcher\\ZeroTierOne.msi'),
++    '"C:\\Program Files\\aurora-mc-launcher\\ZeroTierOne.msi"'
++  );
++  assert.equal(bundled.winQuoteArg(''), '""');
++});
++
++test('ZeroTier 安装脚本把带空格的 MSI 路径整体引用，并作为单个 ArgumentList 传入', () => {
++  const target = 'C:\\Program Files\\aurora-mc-launcher\\resources\\app.asar.unpacked\\tools\\zerotier\\ZeroTierOne.msi';
++  const script = bundled.buildInstallScript('zerotier', target);
++
++  assert.ok(
++    script.includes(`-ArgumentList '/i "${target}"'`),
++    'msiexec 的两个参数必须在同一个已引用字符串里，不能留裸空格'
++  );
++  assert.ok(!script.includes("-ArgumentList '/i',"), '不能再把数组交给 -ArgumentList 二次拼接');
++  assert.ok(script.includes('-PassThru'), '需要拿回安装器退出码');
++  assert.ok(script.includes('exit $p.ExitCode'), 'PowerShell 必须把 msiexec 退出码原样交回');
++  assert.ok(script.includes('exit 1312'), 'UAC 取消要映射成 1312');
++});
++
++test('无空格路径仍保持可读的原样参数', () => {
++  const target = 'G:\\AI_Backup\\ai12\\release\\win-unpacked\\resources\\app.asar.unpacked\\tools\\zerotier\\ZeroTierOne.msi';
++  const script = bundled.buildInstallScript('zerotier', target);
++  assert.ok(script.includes(`-ArgumentList '/i ${target}'`));
++});
++
++test('普通 exe 安装包仍直接用提权进程启动', () => {
++  const target = 'C:\\Program Files\\aurora-mc-launcher\\resources\\app.asar.unpacked\\tools\\tailscale\\tailscale-setup.exe';
++  const script = bundled.buildInstallScript('tailscale', target);
++  assert.ok(script.includes(`-FilePath '${target}'`));
++  assert.ok(!script.includes('-ArgumentList'));
++  assert.ok(script.includes('-PassThru'));
++});
+diff --git a/test/core.test.js b/test/core.test.js
+--- a/test/core.test.js
++++ b/test/core.test.js
+@@ -127,6 +127,24 @@
+   );
+ });
+ 
++test('FML/Forge 启动时不再把继承的原版客户端 jar 加进 classpath', () => {
++  const resolved = {
++    id: '1.20.1-forge-47.4.13',
++    clientJarId: '1.20.1',
++    jar: path.join('D:', 'game', 'versions', '1.20.1', '1.20.1.jar'),
++    libraries: [
++      { name: 'net.minecraftforge:fmlloader:1.20.1-47.4.13', downloads: { artifact: { path: 'net/minecraftforge/fmlloader/1.20.1-47.4.13/fmlloader-1.20.1-47.4.13.jar' } } },
++      { name: 'net.minecraft:client:1.20.1:srg', downloads: { artifact: { path: 'net/minecraft/client/1.20.1/client-1.20.1-srg.jar' } } },
++    ],
++    arguments: { jvm: ['-DignoreList=bootstraplauncher,forge-', '-DlibraryDirectory=${library_directory}'] },
++  };
++  const libs = path.join(os.tmpdir(), 'aurora-forge-libs');
++  const cp = buildClasspath(resolved, libs).split(path.delimiter);
++  assert.ok(cp.some((p) => p.endsWith('fmlloader-1.20.1-47.4.13.jar')));
++  assert.ok(cp.some((p) => p.endsWith('client-1.20.1-srg.jar')));
++  assert.equal(cp.some((p) => p.endsWith('1.20.1.jar')), false);
++});
++
+ test('servers.dat roundtrip', () => {
+   const buf = writeServersDat([{ name: '测试', ip: '127.0.0.1:25565' }]);
+   const list = readServersDat(buf);
+diff --git a/test/diagnostics.test.js b/test/diagnostics.test.js
+--- a/test/diagnostics.test.js
++++ b/test/diagnostics.test.js
+@@ -24,7 +24,34 @@
+   assert.ok(Number.isFinite(s.cpuPercent));
+   assert.ok(s.proc && s.proc.pid > 0);
+   assert.ok(s.disk === null || (s.disk.total > 0 && s.disk.free >= 0));
+-  assert.ok(s.net === null || typeof s.net.rxBps === 'number');
++  // Linux 走 /proc/net/dev，Windows 走 netstat -e；取不到时返回 null/空值，面板显示「—」。
++  assert.ok(s.net === null || (s.net && (s.net.rxBps === null || typeof s.net.rxBps === 'number')));
++});
++
++test('解析 netstat -e 的收发字节（英文 / 中文输出）', () => {
++  const en = [
++    'Interface Statistics',
++    '',
++    '                           Received            Sent',
++    '',
++    'Bytes                     933345882      3808179800',
++    'Unicast packets             5631306         1700054',
++    'Non-unicast packets          482950          283804',
++  ].join('\r\n');
++  assert.deepStrictEqual(diagnostics.parseNetstatBytes(en), {
++    rx: 933345882,
++    tx: 3808179800,
++  });
++  const zh = [
++    '接口统计',
++    '',
++    '                           接收            发送',
++    '',
++    '字节                     123456          654321',
++    '单播数据包                  100              20',
++  ].join('\r\n');
++  assert.deepStrictEqual(diagnostics.parseNetstatBytes(zh), { rx: 123456, tx: 654321 });
++  assert.equal(diagnostics.parseNetstatBytes('nothing useful'), null);
+ });
+ 
+ test('tailLog 只取最后 N 行且能解析级别', () => {
+@@ -48,6 +75,33 @@
+   assert.ok(tail.error);
+ });
+ 
++test('tailLog 能解析游戏日志的 [时间] [线程/级别] 格式', () => {
++  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-gamelog-'));
++  const file = path.join(dir, 'aurora.log');
++  fs.writeFileSync(
++    file,
++    [
++      '# Aurora Launcher launch log',
++      '[22:27:06] [main/INFO] [mixin/]: SpongePowered MIXIN ready',
++      '[22:27:29] [main/WARN] [ne.mi.fm.lo.mo.ModFileParser/LOADING]: missing mods.toml',
++      '[22:27:38] [Render thread/ERROR] [minecraft/Minecraft]: boom',
++      'at some.Stack.trace(Some.java:1)',
++    ].join('\r\n'),
++    'utf8'
++  );
++  try {
++    const tail = diagnostics.tailLog(10, file);
++    assert.strictEqual(tail.lines.length, 5);
++    assert.strictEqual(tail.lines[1].level, 'info');
++    assert.strictEqual(tail.lines[1].time, '22:27:06');
++    assert.strictEqual(tail.lines[2].level, 'warn');
++    assert.strictEqual(tail.lines[3].level, 'error');
++    assert.strictEqual(tail.lines[4].level, 'raw');
++  } finally {
++    fs.rmSync(dir, { recursive: true, force: true });
++  }
++});
++
+ test('tcpProbe 对监听端口报通、对关闭端口报不通', async () => {
+   const server = net.createServer((socket) => socket.end());
+   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+diff --git a/test/download-source-propagation.test.js b/test/download-source-propagation.test.js
+new file mode 100644
+--- /dev/null
++++ b/test/download-source-propagation.test.js
+@@ -0,0 +1,96 @@
++'use strict';
++
++const test = require('node:test');
++const assert = require('node:assert');
++const fs = require('node:fs');
++const os = require('node:os');
++const path = require('node:path');
++const { Installer } = require('../src/main/launcher/installer');
++const { buildInputFile } = require('../src/main/launcher/aria2');
++
++test('依赖库和 natives 的下载任务会继承设置里的下载源', () => {
++  const gameDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-source-prop-'));
++  try {
++    const config = {
++      get(key) {
++        if (key === 'gameDir') return gameDir;
++        if (key === 'downloadSource') return 'ustc';
++        return undefined;
++      },
++    };
++    const installer = new Installer({
++      config,
++      logger: { info() {}, warn() {}, error() {} },
++      versions: {},
++      java: {},
++    });
++    const resolved = {
++      libraries: [
++        {
++          name: 'com.example:demo:1.0',
++          downloads: {
++            artifact: {
++              path: 'com/example/demo/1.0/demo-1.0.jar',
++              url: 'https://libraries.minecraft.net/com/example/demo/1.0/demo-1.0.jar',
++              sha1: 'abc',
++              size: 1,
++            },
++          },
++        },
++      ],
++    };
++    const { jobs } = installer._collectLibraries(resolved);
++    assert.equal(jobs.length, 1);
++    assert.equal(jobs[0].source, 'ustc');
++  } finally {
++    fs.rmSync(gameDir, { recursive: true, force: true });
++  }
++});
++
++test('aria2 input-file 的多镜像 URI 必须写在同一行并用 TAB 分隔', () => {
++  const sha1 = 'a'.repeat(40);
++  const file = buildInputFile([
++    {
++      url: 'https://libraries.minecraft.net/a/b.jar',
++      urls: [
++        'https://mirrors.ustc.edu.cn/bmclapi/a/b.jar',
++        'https://mirrors.hit.edu.cn/bmclapi/a/b.jar',
++        'https://libraries.minecraft.net/a/b.jar',
++      ],
++      dest: path.join(os.tmpdir(), 'a', 'b.jar'),
++      sha1,
++    },
++  ]);
++  const lines = file.split(/\r?\n/);
++  const uriLines = lines.filter((line) => line.startsWith('https://'));
++  assert.equal(uriLines.length, 1, '一个任务只能有一行 URI，否则 aria2 会当成多个下载任务');
++  assert.equal(
++    uriLines[0],
++    [
++      'https://mirrors.ustc.edu.cn/bmclapi/a/b.jar',
++      'https://mirrors.hit.edu.cn/bmclapi/a/b.jar',
++      'https://libraries.minecraft.net/a/b.jar',
++    ].join('\t')
++  );
++  assert.ok(file.includes(`checksum=sha-1=${sha1}`));
++});
++
++test('aria2 input-file 会过滤带换行的 URL，并拒绝带控制字符的目标路径', () => {
++  const file = buildInputFile([
++    {
++      url: 'https://example.com/a.jar\n  dir=C:/evil',
++      dest: path.join(os.tmpdir(), 'a', 'b.jar'),
++    },
++  ]);
++  assert.ok(!file.includes('dir=C:/evil'));
++  assert.throws(
++    () =>
++      buildInputFile([
++        {
++          url: 'https://example.com/a.jar',
++          dest: path.join(os.tmpdir(), 'a\n  out=evil', 'b.jar'),
++        },
++      ]),
++    /控制字符/
++  );
++});
+diff --git a/test/download-sources.test.js b/test/download-sources.test.js
+new file mode 100644
+--- /dev/null
++++ b/test/download-sources.test.js
+@@ -0,0 +1,372 @@
++'use strict';
++
++const test = require('node:test');
++const assert = require('node:assert');
++const fs = require('node:fs');
++const os = require('node:os');
++const path = require('node:path');
++const http = require('node:http');
++const crypto = require('node:crypto');
++const net = require('../src/main/util/net');
++const { ConfigStore } = require('../src/main/config');
++
++const MANIFEST = 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.json';
++const LIB = 'https://libraries.minecraft.net/at/yawk/lz4/lz4-java/1.12.1-mojang/lz4-java-1.12.1-mojang.jar';
++const ASSET = 'https://resources.download.minecraft.net/b6/b62ca8ec10d07e6bf5ac8dae0c8c1d2e6a1e3356';
++const FORGE =
++  'https://files.minecraftforge.net/maven/net/minecraftforge/forge/1.20.1-47.2.0/forge-1.20.1-47.2.0-installer.jar';
++
++test('下载源 id 兼容旧的 mirror，并拒绝未知值', () => {
++  assert.equal(net.normalizeSourceId('mirror'), 'bmclapi');
++  assert.equal(net.normalizeSourceId('USTC'), 'ustc');
++  assert.equal(net.normalizeSourceId('unknown-value'), 'auto');
++  assert.equal(net.isKnownSource('mirror'), true);
++  assert.equal(net.isKnownSource('ustc'), true);
++  assert.equal(net.isKnownSource('unknown-value'), false);
++});
++
++test('自动模式默认 BMCLAPI 优先，并把官方源放在最后兜底', () => {
++  net.setCustomMirror('');
++  net.setSourceRanking(null);
++  const list = net.candidates(LIB, 'auto');
++  assert.equal(
++    list[0],
++    'https://bmclapi2.bangbang93.com/maven/at/yawk/lz4/lz4-java/1.12.1-mojang/lz4-java-1.12.1-mojang.jar'
++  );
++  assert.equal(list[list.length - 1], LIB);
++});
++
++test('HKMC 只用于清单和 Maven：客户端/版本 JSON/资源文件自动跳过它', () => {
++  const CLIENT = 'https://piston-data.mojang.com/v1/objects/abc/client.jar';
++  const hkmc = net.candidates(CLIENT, 'hkmc');
++  assert.ok(!hkmc.some((url) => url.includes('mirror.hkmc.online')));
++  assert.equal(hkmc[0], 'https://bmclapi2.bangbang93.com/v1/objects/abc/client.jar');
++  assert.equal(hkmc[hkmc.length - 1], CLIENT);
++
++  const VERSION_JSON = 'https://piston-meta.mojang.com/v1/packages/sha/26.4.json';
++  const hkmcVersion = net.candidates(VERSION_JSON, 'hkmc');
++  assert.ok(!hkmcVersion.some((url) => url.includes('mirror.hkmc.online')));
++  assert.equal(hkmcVersion[0], 'https://bmclapi2.bangbang93.com/v1/packages/sha/26.4.json');
++  assert.equal(hkmcVersion[hkmcVersion.length - 1], VERSION_JSON);
++
++  const ASSET = 'https://resources.download.minecraft.net/ab/abcdef';
++  const hkmcAsset = net.candidates(ASSET, 'hkmc');
++  assert.ok(!hkmcAsset.some((url) => url.includes('mirror.hkmc.online')));
++  assert.equal(hkmcAsset[0], 'https://bmclapi2.bangbang93.com/assets/ab/abcdef');
++});
++
++test('官方源模式只返回官方地址', () => {
++  assert.deepEqual(net.candidates(LIB, 'official'), [LIB]);
++});
++
++test('中科大镜像走 Maven 根目录，不重复拼 /maven', () => {
++  const list = net.candidates(LIB, 'ustc');
++  assert.equal(
++    list[0],
++    'https://mirrors.ustc.edu.cn/bmclapi/at/yawk/lz4/lz4-java/1.12.1-mojang/lz4-java-1.12.1-mojang.jar'
++  );
++  assert.ok(list.includes('https://bmclapi2.bangbang93.com/maven/at/yawk/lz4/lz4-java/1.12.1-mojang/lz4-java-1.12.1-mojang.jar'));
++  assert.equal(list[list.length - 1], LIB);
++});
++
++test('高校 Maven 镜像跳过 com/mojang 库，直接回退 BMCLAPI', () => {
++  const MOJANG_LIB = 'https://libraries.minecraft.net/com/mojang/authlib/13.0.85/authlib-13.0.85.jar';
++  const campusBases = [
++    'mirrors.ustc.edu.cn',
++    'mirrors.lzu.edu.cn',
++    'mirrors.ha.edu.cn',
++    'mirrors.nju.edu.cn',
++    'mirrors.hit.edu.cn',
++    'mirrors.zju.edu.cn',
++    'mirror.sjtu.edu.cn',
++    'mirrors.qlu.edu.cn',
++    'mirrors.nyist.edu.cn',
++    'mirrors.cernet.edu.cn',
++  ];
++  for (const source of ['ustc', 'lzu', 'hernet', 'nju']) {
++    const list = net.candidates(MOJANG_LIB, source);
++    assert.ok(!list.some((url) => campusBases.some((base) => url.includes(base))));
++    assert.equal(
++      list[0],
++      'https://bmclapi2.bangbang93.com/maven/com/mojang/authlib/13.0.85/authlib-13.0.85.jar'
++    );
++    assert.equal(list[list.length - 1], MOJANG_LIB);
++  }
++});
++
++test('新增的兰大 / 河南教育网 Maven 镜像地址正确', () => {
++  const lzu = net.candidates(LIB, 'lzu');
++  assert.equal(
++    lzu[0],
++    'https://mirrors.lzu.edu.cn/bmclapi/at/yawk/lz4/lz4-java/1.12.1-mojang/lz4-java-1.12.1-mojang.jar'
++  );
++  const hernet = net.candidates(LIB, 'hernet');
++  assert.equal(
++    hernet[0],
++    'https://mirrors.ha.edu.cn/bmclapi/at/yawk/lz4/lz4-java/1.12.1-mojang/lz4-java-1.12.1-mojang.jar'
++  );
++});
++
++test('高校镜像只镜像 Maven：清单和资源文件自动回退 BMCLAPI/官方', () => {
++  const manifest = net.candidates(MANIFEST, 'ustc');
++  assert.equal(manifest[0], 'https://bmclapi2.bangbang93.com/mc/game/version_manifest_v2.json');
++  assert.equal(manifest[manifest.length - 1], MANIFEST);
++  assert.ok(!manifest.some((url) => url.includes('mirrors.ustc.edu.cn')));
++
++  const asset = net.candidates(ASSET, 'ustc');
++  assert.equal(asset[0], `https://bmclapi2.bangbang93.com/assets/${ASSET.split('/').slice(-2).join('/')}`);
++  assert.equal(asset[asset.length - 1], ASSET);
++  assert.ok(!asset.some((url) => url.includes('mirrors.ustc.edu.cn')));
++});
++
++test('Forge 官方 Maven 地址映射到 /maven，目录前缀不会被重复拼接', () => {
++  const list = net.candidates(FORGE, 'bmclapi');
++  assert.equal(
++    list[0],
++    'https://bmclapi2.bangbang93.com/maven/net/minecraftforge/forge/1.20.1-47.2.0/forge-1.20.1-47.2.0-installer.jar'
++  );
++  assert.equal(list[list.length - 1], FORGE);
++});
++
++test('NeoForge 的 releases/snapshots 前缀会去掉，API 地址不套镜像', () => {
++  const artifact = 'https://maven.neoforged.net/releases/net/neoforged/neoforge/21.1.1/neoforge-21.1.1.jar';
++  const list = net.candidates(artifact, 'bmclapi');
++  assert.equal(
++    list[0],
++    'https://bmclapi2.bangbang93.com/maven/net/neoforged/neoforge/21.1.1/neoforge-21.1.1.jar'
++  );
++  assert.equal(list[list.length - 1], artifact);
++
++  const api = 'https://maven.neoforged.net/api/maven/versions/releases/net/neoforged/neoforge';
++  assert.deepEqual(net.candidates(api, 'auto'), [api]);
++});
++
++test('自定义镜像同时尝试 /maven 与根目录两种布局', () => {
++  net.setCustomMirror('https://mirror.example.com/bmclapi/');
++  const list = net.candidates(LIB, 'custom');
++  assert.equal(
++    list[0],
++    'https://mirror.example.com/bmclapi/at/yawk/lz4/lz4-java/1.12.1-mojang/lz4-java-1.12.1-mojang.jar'
++  );
++  assert.equal(
++    list[1],
++    'https://mirror.example.com/bmclapi/maven/at/yawk/lz4/lz4-java/1.12.1-mojang/lz4-java-1.12.1-mojang.jar'
++  );
++  assert.equal(list[list.length - 1], LIB);
++});
++
++test('自动模式按测速结果把最快的依赖源排在最前面', () => {
++  net.setCustomMirror('');
++  net.setSourceRanking({
++    at: Date.now(),
++    results: [
++      {
++        id: 'ustc',
++        name: '中科大镜像（USTC）',
++        base: 'https://mirrors.ustc.edu.cn/bmclapi',
++        ok: true,
++        probes: { maven: { ok: true, ms: 20, kbps: 5000, bytes: 262144, status: 206 } },
++      },
++      {
++        id: 'bmclapi',
++        name: 'BMCLAPI 官方镜像',
++        base: 'https://bmclapi2.bangbang93.com',
++        ok: true,
++        probes: { maven: { ok: true, ms: 100, kbps: 800, bytes: 262144, status: 206 } },
++      },
++    ],
++  });
++  const list = net.candidates(LIB, 'auto');
++  assert.equal(
++    list[0],
++    'https://mirrors.ustc.edu.cn/bmclapi/at/yawk/lz4/lz4-java/1.12.1-mojang/lz4-java-1.12.1-mojang.jar'
++  );
++  assert.ok(list.indexOf('https://mirrors.ustc.edu.cn/bmclapi/at/yawk/lz4/lz4-java/1.12.1-mojang/lz4-java-1.12.1-mojang.jar') <
++    list.indexOf('https://bmclapi2.bangbang93.com/maven/at/yawk/lz4/lz4-java/1.12.1-mojang/lz4-java-1.12.1-mojang.jar'));
++  net.setSourceRanking(null);
++});
++
++test('自定义下载源写入配置后重新载入仍然存在（自动保存）', () => {
++  const file = path.join(os.tmpdir(), `aurora-download-source-${process.pid}-${Date.now()}.json`);
++  try {
++    const cfg = new ConfigStore(file);
++    cfg.update((data) => {
++      data.downloadSource = 'custom';
++      data.customDownloadSource = 'https://mirror.example.com/bmclapi/';
++    });
++    const again = new ConfigStore(file);
++    assert.equal(again.get('downloadSource'), 'custom');
++    assert.equal(again.get('customDownloadSource'), 'https://mirror.example.com/bmclapi');
++  } finally {
++    fs.rmSync(file, { force: true });
++  }
++});
++
++test('超长或非 http(s) 的自定义地址不会被保存', () => {
++  assert.equal(net.normalizeMirrorBase(`https://example.com/${'a'.repeat(1100)}`), '');
++  assert.equal(net.normalizeMirrorBase('javascript:alert(1)'), '');
++});
++
++test('清空自定义地址时配置自动回退 auto，非法地址不会保存', () => {
++  const file = path.join(os.tmpdir(), `aurora-download-source-${process.pid}-${Date.now()}-2.json`);
++  try {
++    const cfg = new ConfigStore(file);
++    cfg.update((data) => {
++      data.downloadSource = 'custom';
++      data.customDownloadSource = 'https://mirror.example.com/bmclapi';
++    });
++    cfg.update((data) => {
++      data.customDownloadSource = '';
++    });
++    assert.equal(cfg.get('customDownloadSource'), '');
++    assert.equal(cfg.get('downloadSource'), 'auto');
++
++    cfg.update((data) => {
++      data.customDownloadSource = 'ftp://example.com/mirror';
++    });
++    assert.equal(cfg.get('customDownloadSource'), '');
++  } finally {
++    fs.rmSync(file, { force: true });
++  }
++});
++
++test('measureDownloadUrl 用 Range 读取少量字节并算出吞吐', async () => {
++  const data = Buffer.alloc(512 * 1024, 0x5a);
++  const server = http.createServer((req, res) => {
++    const range = /bytes=(\d+)-(\d*)/.exec(req.headers.range || '');
++    if (range) {
++      const from = Number(range[1]);
++      const to = range[2] ? Number(range[2]) : data.length - 1;
++      res.writeHead(206, {
++        'Content-Type': 'application/octet-stream',
++        'Content-Range': `bytes ${from}-${to}/${data.length}`,
++        'Content-Length': to - from + 1,
++      });
++      res.end(data.subarray(from, to + 1));
++      return;
++    }
++    res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': data.length });
++    res.end(data);
++  });
++  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
++  const { port } = server.address();
++  try {
++    const result = await net.measureDownloadUrl(`http://127.0.0.1:${port}/file`, { bytes: 128 * 1024 });
++    assert.equal(result.ok, true);
++    assert.equal(result.bytes, 128 * 1024);
++    assert.ok(result.kbps > 0);
++    assert.equal(result.status, 206);
++  } finally {
++    server.close();
++  }
++});
++
++test('分片下载会跳过对 Range 回 200 的源，改用支持 206 的候选', async () => {
++  const data = crypto.randomBytes(2 * 1024 * 1024);
++  const server = http.createServer((req, res) => {
++    if (req.url === '/full') {
++      // 模拟对 Range 仍回 200 全量正文的镜像（例如部分高校源）
++      res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': data.length });
++      res.end(data);
++      return;
++    }
++    const range = /bytes=(\d+)-(\d*)/.exec(req.headers.range || '');
++    if (!range) {
++      res.writeHead(200, { 'Content-Type': 'application/octet-stream' });
++      res.end(data);
++      return;
++    }
++    const from = Number(range[1]);
++    const to = range[2] ? Number(range[2]) : data.length - 1;
++    res.writeHead(206, {
++      'Content-Type': 'application/octet-stream',
++      'Content-Range': `bytes ${from}-${to}/${data.length}`,
++      'Content-Length': to - from + 1,
++    });
++    res.end(data.subarray(from, to + 1));
++  });
++  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
++  const { port } = server.address();
++  const dest = path.join(os.tmpdir(), `aurora-segment-fallback-${process.pid}-${Date.now()}.bin`);
++  try {
++    const result = await net.downloadFileSegmented(`http://127.0.0.1:${port}/full`, dest, {
++      size: data.length,
++      source: 'official',
++      alternates: [`http://127.0.0.1:${port}/good`],
++    });
++    assert.equal(result.segments > 1, true);
++    assert.ok(fs.readFileSync(dest).equals(data));
++  } finally {
++    fs.rmSync(dest, { force: true });
++    fs.rmSync(`${dest}.${process.pid}.seg.part`, { force: true });
++    server.close();
++  }
++});
++
++test('测速探针拒绝 200 HTML 错误页和空响应', async () => {
++  const server = http.createServer((req, res) => {
++    if (req.url === '/html') {
++      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
++      res.end('<html><body>not found</body></html>');
++      return;
++    }
++    if (req.url === '/jsonerr') {
++      res.writeHead(200, { 'Content-Type': 'application/json' });
++      res.end('{"error":"not found"}');
++      return;
++    }
++    res.writeHead(200, { 'Content-Type': 'application/octet-stream' });
++    res.end();
++  });
++  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
++  const { port } = server.address();
++  try {
++    const html = await net.measureDownloadUrl(`http://127.0.0.1:${port}/html`);
++    assert.equal(html.ok, false);
++    const empty = await net.measureDownloadUrl(`http://127.0.0.1:${port}/empty`);
++    assert.equal(empty.ok, false);
++    const badManifest = await net.measureDownloadUrl(`http://127.0.0.1:${port}/jsonerr`, {
++      expectManifest: true,
++      bytes: 1024 * 1024,
++    });
++    assert.equal(badManifest.ok, false);
++  } finally {
++    server.close();
++  }
++});
++
++test('TaskPool 把 alternates 传给下载引擎：主地址失败后使用备用地址', async () => {
++  const data = crypto.randomBytes(128 * 1024);
++  const sha1 = crypto.createHash('sha1').update(data).digest('hex');
++  const server = http.createServer((req, res) => {
++    if (req.url === '/bad') {
++      res.writeHead(404, { 'Content-Type': 'text/plain' });
++      res.end('not found');
++      return;
++    }
++    res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': data.length });
++    res.end(data);
++  });
++  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
++  const { port } = server.address();
++  const base = `http://127.0.0.1:${port}`;
++  const dest = path.join(os.tmpdir(), `aurora-alt-${process.pid}-${Date.now()}.bin`);
++  try {
++    const pool = new net.TaskPool(2);
++    const result = await pool.run([
++      {
++        url: `${base}/bad`,
++        alternates: [`${base}/good`],
++        dest,
++        size: data.length,
++        sha1,
++        source: 'official',
++      },
++    ]);
++    assert.equal(result.done, 1);
++    assert.ok(fs.readFileSync(dest).equals(data));
++  } finally {
++    fs.rmSync(dest, { force: true });
++    server.close();
++  }
++});
+diff --git a/test/easytier.test.js b/test/easytier.test.js
+--- a/test/easytier.test.js
++++ b/test/easytier.test.js
+@@ -51,7 +51,7 @@
+ test('二进制不在时状态是「未安装」而不是抛异常', async () => {
+   const status = await easytier.status();
+   assert.strictEqual(typeof status.available, 'boolean');
+-  assert.ok(status.installHint.includes('tools/easytier'));
++  assert.ok(status.installHint.includes(path.join('tools', 'easytier')));
+   assert.strictEqual(status.running, false);
+ });
+ 
+diff --git a/test/modpacks.test.js b/test/modpacks.test.js
+--- a/test/modpacks.test.js
++++ b/test/modpacks.test.js
+@@ -5,8 +5,10 @@
+ const os = require('os');
+ const fs = require('fs');
+ const path = require('path');
++const crypto = require('crypto');
+ const AdmZip = require('adm-zip');
+ const { parseIndex, normalizeRelPath, ModpackManager } = require('../src/main/launcher/modpacks');
++const { zipDirectory, validateArchiveEntry } = require('../src/main/launcher/archive');
+ 
+ const base = {
+   formatVersion: 1,
+@@ -47,6 +49,30 @@
+   assert.throws(() => parseIndex(JSON.stringify({ formatVersion: 1, dependencies: {} })), /Minecraft 版本/);
+ });
+ 
++test('zip 解压路径校验拒绝穿越、绝对路径和控制字符', () => {
++  assert.doesNotThrow(() => validateArchiveEntry('./instance/mods/a.jar'));
++  assert.doesNotThrow(() => validateArchiveEntry('game/versions/1.20.1/1.20.1.json'));
++  assert.throws(() => validateArchiveEntry('../evil.txt'), /非法路径/);
++  assert.throws(() => validateArchiveEntry('/etc/passwd'), /非法路径/);
++  assert.throws(() => validateArchiveEntry('C:/windows/evil'), /非法路径/);
++  assert.throws(() => validateArchiveEntry('a/b\nc'), /非法路径/);
++});
++
++test('zip 导出在扩展名大写时仍是真正的 zip 文件头', async () => {
++  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-zip-upper-'));
++  try {
++    const src = path.join(root, 'src');
++    fs.mkdirSync(src, { recursive: true });
++    fs.writeFileSync(path.join(src, 'a.txt'), 'hello');
++    const out = path.join(root, 'PACK.ZIP');
++    await zipDirectory(src, out);
++    const header = fs.readFileSync(out).subarray(0, 4).toString('hex');
++    assert.equal(header, '504b0304');
++  } finally {
++    fs.rmSync(root, { recursive: true, force: true });
++  }
++});
++
+ test('整合包内路径校验拒绝穿越/绝对路径', () => {
+   assert.equal(normalizeRelPath('mods/a.jar'), 'mods/a.jar');
+   assert.equal(normalizeRelPath('config\\x.toml'), 'config/x.toml');
+@@ -54,6 +80,9 @@
+   assert.throws(() => normalizeRelPath('/etc/passwd'), /非法路径/);
+   assert.throws(() => normalizeRelPath('C:/windows'), /非法路径/);
+   assert.throws(() => normalizeRelPath(''), /非法路径/);
++  assert.throws(() => normalizeRelPath('mods/x\n  dir=C:/evil'), /非法路径/);
++  assert.throws(() => normalizeRelPath('mods/CON'), /非法路径/);
++  assert.throws(() => normalizeRelPath('mods/bad?.jar'), /非法路径/);
+ });
+ 
+ test('导出实例：把隔离目录里的 mods/config/选项打进 zip', async () => {
+@@ -123,3 +152,218 @@
+   await assert.rejects(manager.inspect(notPack), /modrinth.index.json/);
+   fs.rmSync(root, { recursive: true, force: true });
+ });
++
++function fakeConfig(data) {
++  return {
++    get(key) {
++      return key ? data[key] : data;
++    },
++    update(fn) {
++      fn(data);
++      return data;
++    },
++  };
++}
++
++test('mrpack 导入会复用同目录下校验通过的本地文件，不联网下载', async () => {
++  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-mrpack-local-'));
++  try {
++    const packDir = path.join(root, 'packs');
++    fs.mkdirSync(packDir, { recursive: true });
++    const content = Buffer.from('local mod content');
++    const sha1 = crypto.createHash('sha1').update(content).digest('hex');
++    const sha512 = crypto.createHash('sha512').update(content).digest('hex');
++    const index = {
++      formatVersion: 1,
++      name: 'Local Reuse',
++      dependencies: { minecraft: '1.20.1' },
++      files: [
++        {
++          path: 'mods/a.jar',
++          hashes: { sha1, sha512 },
++          downloads: ['https://example.invalid/a.jar'],
++          fileSize: content.length,
++        },
++      ],
++    };
++    const packFile = path.join(packDir, 'pack.mrpack');
++    const zip = new AdmZip();
++    zip.addFile('modrinth.index.json', Buffer.from(JSON.stringify(index), 'utf8'));
++    zip.addFile('overrides/config/x.toml', Buffer.from('a=1', 'utf8'));
++    zip.writeZip(packFile);
++    fs.mkdirSync(path.join(packDir, 'local', 'mods'), { recursive: true });
++    fs.writeFileSync(path.join(packDir, 'local', 'mods', 'a.jar'), content);
++
++    const data = {
++      gameDir: path.join(root, 'game'),
++      instanceGameDirs: {},
++      downloadSource: 'auto',
++      downloadConcurrency: 4,
++    };
++    const manager = new ModpackManager({
++      config: fakeConfig(data),
++      logger: { info() {}, warn() {} },
++      shell: {},
++      installer: { installVanilla: async () => 'v1' },
++      dataRoot: root,
++    });
++    const result = await manager.install(packFile);
++    assert.equal(result.localReused, 1);
++    assert.equal(fs.readFileSync(path.join(result.instanceDir, 'mods', 'a.jar'), 'utf8'), 'local mod content');
++    assert.equal(fs.readFileSync(path.join(result.instanceDir, 'config', 'x.toml'), 'utf8'), 'a=1');
++    const meta = JSON.parse(fs.readFileSync(path.join(result.instanceDir, '.aurora-pack.json'), 'utf8'));
++    assert.equal(meta.localReused, 1);
++    assert.equal(meta.sourcePack, path.join(result.instanceDir, 'pack', 'pack.mrpack'));
++    assert.ok(fs.existsSync(meta.sourcePack));
++  } finally {
++    fs.rmSync(root, { recursive: true, force: true });
++  }
++});
++
++test('完整环境导出/导入包含实例、版本、依赖库、资源、Java 和原整合包文件，导入不调用安装器', async () => {
++  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-full-pack-'));
++  try {
++    const sourceRoot = path.join(root, 'source');
++    const dataRoot = path.join(sourceRoot, 'dataRoot');
++    const gameDir = path.join(dataRoot, '.minecraft');
++    const instanceDir = path.join(dataRoot, 'instances', 'pack');
++    const versionId = '1.20.1-forge-47.4.13';
++    const baseVersion = '1.20.1';
++    for (const id of [baseVersion, versionId]) {
++      fs.mkdirSync(path.join(gameDir, 'versions', id), { recursive: true });
++    }
++    fs.writeFileSync(
++      path.join(gameDir, 'versions', baseVersion, `${baseVersion}.json`),
++      JSON.stringify({ id: baseVersion, javaVersion: { majorVersion: 17 } })
++    );
++    fs.writeFileSync(
++      path.join(gameDir, 'versions', baseVersion, 'aurora.json'),
++      JSON.stringify({ loader: 'vanilla', mcVersion: baseVersion })
++    );
++    fs.writeFileSync(
++      path.join(gameDir, 'versions', versionId, `${versionId}.json`),
++      JSON.stringify({ id: versionId, inheritsFrom: baseVersion })
++    );
++    fs.writeFileSync(
++      path.join(gameDir, 'versions', versionId, 'aurora.json'),
++      JSON.stringify({ loader: 'forge', loaderVersion: '47.4.13', mcVersion: baseVersion })
++    );
++    fs.mkdirSync(path.join(gameDir, 'libraries', 'a'), { recursive: true });
++    fs.writeFileSync(path.join(gameDir, 'libraries', 'a', 'lib.jar'), 'lib');
++    fs.mkdirSync(path.join(gameDir, 'assets', 'indexes'), { recursive: true });
++    fs.writeFileSync(path.join(gameDir, 'assets', 'indexes', '5.json'), '{}');
++    fs.mkdirSync(path.join(instanceDir, 'mods'), { recursive: true });
++    fs.mkdirSync(path.join(instanceDir, 'config'), { recursive: true });
++    fs.writeFileSync(path.join(instanceDir, 'mods', 'a.jar'), 'mod');
++    fs.writeFileSync(path.join(instanceDir, 'config', 'x.toml'), 'a=1');
++    const sourcePack = path.join(sourceRoot, 'sample.mrpack');
++    fs.writeFileSync(sourcePack, 'fake mrpack');
++    fs.writeFileSync(
++      path.join(instanceDir, '.aurora-pack.json'),
++      JSON.stringify({
++        name: 'Full Pack',
++        minecraft: baseVersion,
++        loader: 'forge',
++        loaderVersion: '47.4.13',
++        versionId,
++        sourcePack,
++      })
++    );
++    fs.mkdirSync(path.join(dataRoot, 'data', 'runtime', 'jre-17', 'bin'), { recursive: true });
++    fs.writeFileSync(path.join(dataRoot, 'data', 'runtime', 'jre-17', 'bin', 'java.exe'), 'java');
++
++    const sourceData = {
++      gameDir,
++      selectedVersionId: versionId,
++      instanceGameDirs: { [versionId]: instanceDir },
++      customDownloadSource: '',
++    };
++    const exporter = new ModpackManager({
++      config: fakeConfig(sourceData),
++      logger: { info() {}, warn() {} },
++      shell: {},
++      installer: {},
++      dataRoot: dataRoot,
++    });
++    const exported = await exporter.exportFull(versionId, path.join(root, 'exports'));
++    assert.equal(exported.metadata.format, 'aurora-full/1');
++    assert.deepEqual(exported.versions, [versionId, baseVersion]);
++    assert.deepEqual(exported.runtime, ['jre-17']);
++    assert.equal(exported.pack, true);
++    const exportDir = exported.targetDir;
++    assert.ok(fs.existsSync(path.join(exportDir, 'instance', 'mods', 'a.jar')));
++    assert.ok(fs.existsSync(path.join(exportDir, 'game', 'versions', baseVersion, `${baseVersion}.json`)));
++    assert.ok(fs.existsSync(path.join(exportDir, 'game', 'libraries', 'a', 'lib.jar')));
++    assert.ok(fs.existsSync(path.join(exportDir, 'game', 'assets', 'indexes', '5.json')));
++    assert.ok(fs.existsSync(path.join(exportDir, 'runtime', 'jre-17', 'bin', 'java.exe')));
++    assert.ok(fs.existsSync(path.join(exportDir, 'pack', 'sample.mrpack')));
++
++    const targetRoot = path.join(root, 'target');
++    const targetGameDir = path.join(targetRoot, '.minecraft');
++    fs.mkdirSync(path.join(targetGameDir, 'libraries', 'a'), { recursive: true });
++    fs.writeFileSync(path.join(targetGameDir, 'libraries', 'a', 'lib.jar'), 'OLD');
++    fs.mkdirSync(path.join(targetRoot, 'data', 'runtime', 'jre-17', 'bin'), { recursive: true });
++    fs.writeFileSync(path.join(targetRoot, 'data', 'runtime', 'jre-17', 'bin', 'java.exe'), 'OLDJ');
++    const targetData = {
++      gameDir: targetGameDir,
++      selectedVersionId: '',
++      instanceGameDirs: {},
++      customDownloadSource: '',
++    };
++    const importer = new ModpackManager({
++      config: fakeConfig(targetData),
++      logger: { info() {}, warn() {} },
++      shell: {},
++      installer: new Proxy({}, { get() { throw new Error('导入完整环境不应调用安装器'); } }),
++      dataRoot: targetRoot,
++    });
++    const imported = await importer.importFull(exportDir);
++    assert.equal(imported.versionId, versionId);
++    assert.ok(fs.existsSync(path.join(targetGameDir, 'versions', versionId, `${versionId}.json`)));
++    assert.ok(fs.existsSync(path.join(targetGameDir, 'versions', baseVersion, `${baseVersion}.json`)));
++    assert.equal(fs.readFileSync(path.join(targetGameDir, 'libraries', 'a', 'lib.jar'), 'utf8'), 'lib');
++    assert.ok(fs.existsSync(path.join(targetGameDir, 'assets', 'indexes', '5.json')));
++    assert.equal(
++      fs.readFileSync(path.join(targetRoot, 'data', 'runtime', 'jre-17', 'bin', 'java.exe'), 'utf8'),
++      'java'
++    );
++    assert.ok(fs.existsSync(path.join(imported.instanceDir, 'mods', 'a.jar')));
++    assert.ok(fs.existsSync(path.join(imported.instanceDir, 'config', 'x.toml')));
++    assert.equal(targetData.instanceGameDirs[versionId], imported.instanceDir);
++    assert.ok(fs.existsSync(path.join(imported.instanceDir, 'pack', 'sample.mrpack')));
++    const importedMeta = JSON.parse(
++      fs.readFileSync(path.join(imported.instanceDir, '.aurora-pack.json'), 'utf8')
++    );
++    assert.equal(importedMeta.sourcePack, path.join(imported.instanceDir, 'pack', 'sample.mrpack'));
++
++    // 新的默认交付形式：完整环境导出为单个 zip，导入也从 zip 恢复。
++    const zipPath = path.join(root, 'full-env.zip');
++    const zipExport = await exporter.exportFullZip(versionId, zipPath);
++    assert.equal(zipExport.targetZip, zipPath);
++    assert.ok(fs.existsSync(zipPath));
++    const zipTargetRoot = path.join(root, 'zip-target');
++    const zipTargetGameDir = path.join(zipTargetRoot, '.minecraft');
++    const zipTargetData = {
++      gameDir: zipTargetGameDir,
++      selectedVersionId: '',
++      instanceGameDirs: {},
++      customDownloadSource: '',
++    };
++    const zipImporter = new ModpackManager({
++      config: fakeConfig(zipTargetData),
++      logger: { info() {}, warn() {} },
++      shell: {},
++      installer: new Proxy({}, { get() { throw new Error('zip 导入不应调用安装器'); } }),
++      dataRoot: zipTargetRoot,
++    });
++    const zipImported = await zipImporter.importFullZip(zipPath);
++    assert.equal(zipImported.versionId, versionId);
++    assert.ok(fs.existsSync(path.join(zipTargetGameDir, 'versions', baseVersion, `${baseVersion}.json`)));
++    assert.ok(fs.existsSync(path.join(zipTargetGameDir, 'libraries', 'a', 'lib.jar')));
++    assert.ok(fs.existsSync(path.join(zipTargetRoot, 'data', 'runtime', 'jre-17', 'bin', 'java.exe')));
++    assert.ok(fs.existsSync(path.join(zipImported.instanceDir, 'mods', 'a.jar')));
++    assert.ok(fs.existsSync(path.join(zipImported.instanceDir, 'pack', 'sample.mrpack')));
++  } finally {
++    fs.rmSync(root, { recursive: true, force: true });
++  }
++});
+diff --git a/test/panel-ids.test.js b/test/panel-ids.test.js
+--- a/test/panel-ids.test.js
++++ b/test/panel-ids.test.js
+@@ -50,6 +50,10 @@
+   assert.ok(ids.includes('telx-mem-line'), '应有文字行 id=telx-mem-line');
+   assert.ok(!ids.includes('telx-cpu'), '文字行不许再用裸 id=telx-cpu（会与进度条撞车）');
+   assert.ok(!ids.includes('telx-mem'), '文字行不许再用裸 id=telx-mem（会与进度条撞车）');
++  // 进度条填充是动态 id（telx-cpu / telx-mem / telx-state），静态块不能占用这些 id。
++  for (const id of ['telx-cpu', 'telx-mem', 'telx-state']) {
++    assert.ok(!ids.includes(id), `静态 id 不能和进度条 id=${id} 撞车`);
++  }
+   // 代码里 setBar 写入的 id 也必须落在进度条那一套上
+   assert.ok(/byId\(`telx-\$\{id\}`\)/.test(src), 'setBar 应写 `telx-${id}` 这一套 id');
+ });
+diff --git a/test/pinyin-search.test.js b/test/pinyin-search.test.js
+--- a/test/pinyin-search.test.js
++++ b/test/pinyin-search.test.js
+@@ -67,14 +67,14 @@
+   assert.strictEqual(pinyin[0].item.id, 'set-mem');
+ });
+ 
+-test('拼音命中面板条目：ri zhi → 软件日志 / 日志流', async () => {
+-  // 2026-12-06 拆窗后有两个日志类条目：软件日志（大窗，带级别过滤）与日志流（小窗，自动跟随）。
++test('拼音命中面板条目：ri zhi → 软件日志 / 游戏日志', async () => {
++  // 两个日志方向：软件日志=启动器 launcher.log（带级别过滤），游戏日志=实例里最近一次游戏输出。
+   // 两个都该被「ri zhi」命中；谁排第一不作硬约束（标签长度不同，评分会浮动）。
+   const [{ ITEMS }, { searchItems }] = await load();
+   const hits = searchItems('ri zhi', ITEMS);
+   const ids = hits.map((h) => h.item.id);
+   assert.ok(ids.includes('panel-logs'), `「ri zhi」应命中软件日志，实际：${ids.join(',')}`);
+-  assert.ok(ids.includes('panel-trace'), `「ri zhi」应命中日志流，实际：${ids.join(',')}`);
++  assert.ok(ids.includes('panel-trace'), `「ri zhi」应命中游戏日志，实际：${ids.join(',')}`);
+   assert.ok(['logs', 'trace'].includes(hits[0].item.panel), `首条应是日志类面板，实际：${hits[0].item.id}`);
+ });
+ 

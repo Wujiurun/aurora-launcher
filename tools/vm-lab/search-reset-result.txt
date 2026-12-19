@@ -1,0 +1,27 @@
+﻿[start] user=desktop-h4f3t1h\吴玖润
+[17:21:04] 管理员=True
+[17:21:04] === bcdedit /enum all 中的 hypervisorlaunchtype ===
+[17:21:04]   description             Grub2Win EFI - 64 Bit
+[17:21:04]   description             kali
+[17:21:04]   description             Fedora
+[17:21:04]   description             Setup
+[17:21:04]   description             HiddenMenuSetup
+[17:21:04]   description             SecureSetup
+[17:21:04]   description             Connected System Recovery
+[17:21:04]   description             Boot Menu
+[17:21:04]   description             F11 Recovery
+[17:21:04]   description             USB CD:
+[17:21:04]   description             NVMe2: CT2000P310SSD8
+[17:21:04]   description             USB HDD:
+[17:21:04]   description             USB FDD:
+[17:21:04]   description             USB LAN:
+[17:21:04]   description             NVMe1: CT2000P310SSD8
+[17:21:04]   description             Windows Recovery Environment
+[17:21:04] === Win32_DeviceGuard ===
+[17:21:04]   VBSStatus=0 Configured=3-4 Running=3-4
+[17:21:04] === Search 服务 ===
+[17:21:05]   WSearch=Running 启动类型=Automatic
+[17:21:05] === Client.CBS 包 ===
+[17:21:05]   MicrosoftWindows.Client.CBS 1000.26100.385.0 Status=Ok C:\Windows\SystemApps\MicrosoftWindows.Client.CBS_cw5n1h2txyewy
+[17:21:05] === 尝试 Reset-AppxPackage ===
+[17:21:06]   Reset OK: MicrosoftWindows.Client.CBS_1000.26100.385.0_x64__cw5n1h2txyewy

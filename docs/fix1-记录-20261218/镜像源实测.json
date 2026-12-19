@@ -1,0 +1,252 @@
+{
+  "at": 1797431720495,
+  "customBase": "https://mirrors.ustc.edu.cn/bmclapi",
+  "results": [
+    {
+      "id": "bmclapi",
+      "name": "BMCLAPI 官方镜像",
+      "base": "https://bmclapi2.bangbang93.com",
+      "ok": true,
+      "probes": {
+        "meta": {
+          "ok": true,
+          "status": 206,
+          "ms": 822,
+          "totalMs": 18901,
+          "bytes": 282473,
+          "kbps": 14.59460023609862,
+          "url": "https://bmclapi.mangofanfan.cn/download/a77a0336a70b402c7215ee6f5442f286e27268f0?name=version_manifest_v2.json&s=yC5mRfm7ItuYBNekBrk-JkkMZFs&e=mxq8lrey"
+        },
+        "maven": {
+          "ok": true,
+          "status": 200,
+          "ms": 676,
+          "totalMs": 974,
+          "bytes": 278274,
+          "kbps": 279.0061120379877,
+          "url": "https://chinanet.mirrors.ustc.edu.cn/bmclapi/net/minecraftforge/forge/1.20.1-47.2.0/forge-1.20.1-47.2.0-installer.jar"
+        }
+      }
+    },
+    {
+      "id": "hkmc",
+      "name": "MC 光速镜像（HKMC）",
+      "base": "https://mirror.hkmc.online",
+      "ok": true,
+      "probes": {
+        "meta": {
+          "ok": true,
+          "status": 200,
+          "ms": 2086,
+          "totalMs": 2115,
+          "bytes": 278737,
+          "kbps": 128.70170286643025,
+          "url": "https://mirror.hkmc.online/mc/game/version_manifest_v2.json"
+        },
+        "maven": {
+          "ok": true,
+          "status": 200,
+          "ms": 2660,
+          "totalMs": 3419,
+          "bytes": 265203,
+          "kbps": 75.7494310288096,
+          "url": "https://mirror.hkmc.online/maven/net/minecraftforge/forge/1.20.1-47.2.0/forge-1.20.1-47.2.0-installer.jar"
+        }
+      }
+    },
+    {
+      "id": "ustc",
+      "name": "中科大镜像（USTC）",
+      "base": "https://mirrors.ustc.edu.cn/bmclapi",
+      "ok": true,
+      "probes": {
+        "maven": {
+          "ok": true,
+          "status": 200,
+          "ms": 204,
+          "totalMs": 395,
+          "bytes": 278274,
+          "kbps": 687.979628164557,
+          "url": "https://mirrors.ustc.edu.cn/bmclapi/net/minecraftforge/forge/1.20.1-47.2.0/forge-1.20.1-47.2.0-installer.jar"
+        }
+      }
+    },
+    {
+      "id": "lzu",
+      "name": "兰州大学镜像（LZU）",
+      "base": "https://mirrors.lzu.edu.cn/bmclapi",
+      "ok": true,
+      "probes": {
+        "maven": {
+          "ok": true,
+          "status": 206,
+          "ms": 133,
+          "totalMs": 205,
+          "bytes": 262144,
+          "kbps": 1248.780487804878,
+          "url": "https://mirrors.lzu.edu.cn/bmclapi/net/minecraftforge/forge/1.20.1-47.2.0/forge-1.20.1-47.2.0-installer.jar"
+        }
+      }
+    },
+    {
+      "id": "hernet",
+      "name": "河南教育网镜像（HERNET）",
+      "base": "https://mirrors.ha.edu.cn/bmclapi",
+      "ok": true,
+      "probes": {
+        "maven": {
+          "ok": true,
+          "status": 206,
+          "ms": 123,
+          "totalMs": 793,
+          "bytes": 262144,
+          "kbps": 322.8247162673392,
+          "url": "https://mirrors.ha.edu.cn/bmclapi/net/minecraftforge/forge/1.20.1-47.2.0/forge-1.20.1-47.2.0-installer.jar"
+        }
+      }
+    },
+    {
+      "id": "nju",
+      "name": "南京大学镜像（NJU）",
+      "base": "https://mirrors.nju.edu.cn/bmclapi",
+      "ok": true,
+      "probes": {
+        "maven": {
+          "ok": true,
+          "status": 206,
+          "ms": 206,
+          "totalMs": 346,
+          "bytes": 262144,
+          "kbps": 739.8843930635838,
+          "url": "https://mirrors.nju.edu.cn/bmclapi/net/minecraftforge/forge/1.20.1-47.2.0/forge-1.20.1-47.2.0-installer.jar"
+        }
+      }
+    },
+    {
+      "id": "hit",
+      "name": "哈尔滨工业大学镜像（HIT）",
+      "base": "https://mirrors.hit.edu.cn/bmclapi",
+      "ok": true,
+      "probes": {
+        "maven": {
+          "ok": true,
+          "status": 206,
+          "ms": 187,
+          "totalMs": 335,
+          "bytes": 262144,
+          "kbps": 764.1791044776119,
+          "url": "https://mirrors.hit.edu.cn/bmclapi/net/minecraftforge/forge/1.20.1-47.2.0/forge-1.20.1-47.2.0-installer.jar"
+        }
+      }
+    },
+    {
+      "id": "zju",
+      "name": "浙江大学镜像（ZJU）",
+      "base": "https://mirrors.zju.edu.cn/bmclapi",
+      "ok": true,
+      "probes": {
+        "maven": {
+          "ok": true,
+          "status": 206,
+          "ms": 2311,
+          "totalMs": 6118,
+          "bytes": 262144,
+          "kbps": 41.84373978424321,
+          "url": "https://mirrors.zju.edu.cn/bmclapi/net/minecraftforge/forge/1.20.1-47.2.0/forge-1.20.1-47.2.0-installer.jar"
+        }
+      }
+    },
+    {
+      "id": "sjtu",
+      "name": "上海交通大学镜像（SJTU）",
+      "base": "https://mirror.sjtu.edu.cn/bmclapi",
+      "ok": true,
+      "probes": {
+        "maven": {
+          "ok": true,
+          "status": 206,
+          "ms": 348,
+          "totalMs": 507,
+          "bytes": 262144,
+          "kbps": 504.93096646942803,
+          "url": "https://s3.jcloud.sjtu.edu.cn/899a892efef34b1b944a19981040f55b-oss01/rsync/bmclapi/e5728cbcc0274a4c28daa5f1c162370df2ab7955?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=908a52f28a944adfab99b4ff81cecec8%2F20261216%2FjCloud%20S3%2Fs3%2Faws4_request&X-Amz-Date=20261216T143500Z&X-Amz-Expires=86400&X-Amz-SignedHeaders=host&response-content-disposition=attachment%3B%20filename%3D%22forge-1.20.1-47.2.0-installer.jar%22%3B%20filename%2A%3DUTF-8%27%27forge-1.20.1-47.2.0-installer.jar&X-Amz-Signature=a545182aee23cdeaa57ff89c3f802c254e79fea733a7a5ecd6c9642127ab46e0"
+        }
+      }
+    },
+    {
+      "id": "qlu",
+      "name": "齐鲁工业大学镜像（QLU）",
+      "base": "https://mirrors.qlu.edu.cn/bmclapi",
+      "ok": true,
+      "probes": {
+        "maven": {
+          "ok": true,
+          "status": 206,
+          "ms": 225,
+          "totalMs": 396,
+          "bytes": 262144,
+          "kbps": 646.4646464646464,
+          "url": "https://mirrors.qlu.edu.cn/bmclapi/net/minecraftforge/forge/1.20.1-47.2.0/forge-1.20.1-47.2.0-installer.jar"
+        }
+      }
+    },
+    {
+      "id": "nyist",
+      "name": "南阳理工学院镜像（NYIST）",
+      "base": "https://mirrors.nyist.edu.cn/bmclapi",
+      "ok": true,
+      "probes": {
+        "maven": {
+          "ok": true,
+          "status": 206,
+          "ms": 121,
+          "totalMs": 315,
+          "bytes": 262144,
+          "kbps": 812.6984126984127,
+          "url": "https://mirrors.nyist.edu.cn/bmclapi/net/minecraftforge/forge/1.20.1-47.2.0/forge-1.20.1-47.2.0-installer.jar"
+        }
+      }
+    },
+    {
+      "id": "cernet",
+      "name": "教育网联合镜像（MirrorZ 自动调度）",
+      "base": "https://mirrors.cernet.edu.cn/bmclapi",
+      "ok": true,
+      "probes": {
+        "maven": {
+          "ok": true,
+          "status": 200,
+          "ms": 443,
+          "totalMs": 524,
+          "bytes": 278274,
+          "kbps": 518.6105975667939,
+          "url": "https://chinanet.mirrors.ustc.edu.cn/bmclapi/net/minecraftforge/forge/1.20.1-47.2.0/forge-1.20.1-47.2.0-installer.jar"
+        }
+      }
+    },
+    {
+      "id": "custom",
+      "name": "自定义镜像",
+      "base": "https://mirrors.ustc.edu.cn/bmclapi",
+      "ok": true,
+      "probes": {
+        "meta": {
+          "ok": false,
+          "status": 404,
+          "error": "HTTP 404 Not Found https://mirrors.ustc.edu.cn/bmclapi/mc/game/version_manifest_v2.json：<html> <head><title>404 Not Found</title><meta name=\"color-scheme\" content=\"light dark\"></head> <body> <center><",
+          "url": "https://mirrors.ustc.edu.cn/bmclapi/mc/game/version_manifest_v2.json",
+          "ms": 660
+        },
+        "maven": {
+          "ok": true,
+          "status": 200,
+          "ms": 1009,
+          "totalMs": 1246,
+          "bytes": 278274,
+          "kbps": 218.09948083868377,
+          "url": "https://mirrors.ustc.edu.cn/bmclapi/net/minecraftforge/forge/1.20.1-47.2.0/forge-1.20.1-47.2.0-installer.jar"
+        }
+      }
+    }
+  ]
+}

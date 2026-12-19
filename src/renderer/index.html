@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <title>极光启动器</title>
+    <link rel="stylesheet" href="./css/base.css" />
+    <link rel="stylesheet" href="./css/app.css" />
+  </head>
+  <body>
+    <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/></symbol>
+      <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 16 9 5 9-5"/></symbol>
+      <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 21h16"/></symbol>
+      <symbol id="i-puzzle" viewBox="0 0 24 24"><path d="M10 3h4v3.2a2 2 0 1 0 4 0V3h3v7h-3.2a2 2 0 1 0 0 4H21v7h-7v-3.2a2 2 0 1 0-4 0V21H3v-7h3.2a2 2 0 1 0 0-4H3V3h7Z"/></symbol>
+      <symbol id="i-map" viewBox="0 0 24 24"><path d="m9 4 6 2 6-2v16l-6 2-6-2-6 2V6l6-2Z"/><path d="M9 4v16M15 6v16"/></symbol>
+      <symbol id="i-signal" viewBox="0 0 24 24"><path d="M4 20V10M9.3 20V4M14.7 20v-7M20 20V7"/></symbol>
+      <symbol id="i-server" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></symbol>
+      <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3M9 21h6"/></symbol>
+      <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 .6 1.7 1.7 0 0 0-.4 1.1V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 8.6 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-.6-1 1.7 1.7 0 0 0-1.1-.4H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 8.6a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-.6 1.7 1.7 0 0 0 .4-1.1V3a2 2 0 1 1 4 0v.09A1.7 1.7 0 0 0 15.4 4.6a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c.14.36.35.7.63 1 .3.28.67.42 1.07.4H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51.6Z"/></symbol>
+      <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5 20 12 7 19.5v-15Z" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+      <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 6.7"/><path d="M20 4v7h-7"/></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+      <symbol id="i-minimize" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+      <symbol id="i-maximize" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1.5"/></symbol>
+      <symbol id="i-restore" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="1.5"/><path d="M16 8V4H4v12h4"/></symbol>
+      <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12.5 5 5L20 6.5"/></symbol>
+      <symbol id="i-warning" viewBox="0 0 24 24"><path d="M12 3 2.5 20h19L12 3Z"/><path d="M12 9v5M12 17.5v.2"/></symbol>
+      <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.2"/></symbol>
+      <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+      <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9"/><path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h4"/></symbol>
+      <symbol id="i-volume" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a9 9 0 0 1 0 12"/></symbol>
+      <symbol id="i-mic-off" viewBox="0 0 24 24"><path d="m3 3 18 18"/><path d="M9 5.2V5a3 3 0 0 1 6 0v6c0 .4-.08.8-.22 1.15M9 9.5V11a3 3 0 0 0 4.6 2.55"/><path d="M5 11a7 7 0 0 0 11 5.5M12 18v3M9 21h6"/></symbol>
+      <symbol id="i-headphones" viewBox="0 0 24 24"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="13" width="4" height="7" rx="2"/><rect x="17" y="13" width="4" height="7" rx="2"/></symbol>
+      <symbol id="i-pin" viewBox="0 0 24 24"><path d="m9 4 6 0 1 6 4 4v2H4v-2l4-4 1-6Z"/><path d="M12 16v5"/></symbol>
+      <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></symbol>
+      <symbol id="i-coffee" viewBox="0 0 24 24"><path d="M4 8h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V8Z"/><path d="M17 9h2a3 3 0 0 1 0 6h-2M6 3v2M10 3v2M14 3v2"/></symbol>
+      <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></symbol>
+      <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2.5 8.5a15 15 0 0 1 19 0M5.5 12a10.5 10.5 0 0 1 13 0M8.5 15.5a6 6 0 0 1 7 0"/><circle cx="12" cy="19" r="1" fill="currentColor"/></symbol>
+      <symbol id="i-box" viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/></symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 5 3 8 7 10 4-2 7-5 7-10V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></symbol>
+      <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/></symbol>
+      <symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z"/></symbol>
+      <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
+      <symbol id="i-send" viewBox="0 0 24 24"><path d="m3 11 18-8-8 18-2.5-7.5L3 11Z"/><path d="M21 3 10.5 13.5"/></symbol>
+    </svg>
+
+    <div class="bg-aurora" aria-hidden="true">
+      <div class="blob blob-a"></div>
+      <div class="blob blob-b"></div>
+      <div class="grid-fade"></div>
+    </div>
+
+    <div class="app-shell" id="app">
+      <aside class="sidebar">
+        <div class="brand">
+          <div class="brand-mark">
+            <svg viewBox="0 0 48 48" aria-hidden="true">
+              <defs>
+                <linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stop-color="#7ee787" />
+                  <stop offset="0.55" stop-color="#58a6ff" />
+                  <stop offset="1" stop-color="#bc8cff" />
+                </linearGradient>
+              </defs>
+              <path d="M24 4 42 14v20L24 44 6 34V14L24 4Z" fill="url(#brandGrad)" opacity=".18" />
+              <path d="m24 8 13 7.5v13L24 36 11 28.5v-13L24 8Z" fill="none" stroke="url(#brandGrad)" stroke-width="2" />
+              <path d="m11 15.5 13 7.5 13-7.5M24 23v13" fill="none" stroke="url(#brandGrad)" stroke-width="2" />
+            </svg>
+          </div>
+          <div class="brand-text">
+            <strong>极光启动器</strong>
+            <span>AURORA LAUNCHER</span>
+          </div>
+        </div>
+
+        <nav class="nav" id="nav">
+          <button class="nav-item" data-route="home"><span class="nav-ico"><svg class="icon"><use href="#i-home"></use></svg></span><span>首页</span></button>
+          <button class="nav-item" data-route="versions"><span class="nav-ico"><svg class="icon"><use href="#i-layers"></use></svg></span><span>版本管理</span></button>
+          <button class="nav-item" data-route="download"><span class="nav-ico"><svg class="icon"><use href="#i-download"></use></svg></span><span>下载中心</span></button>
+          <button class="nav-item" data-route="mods"><span class="nav-ico"><svg class="icon"><use href="#i-puzzle"></use></svg></span><span>Mod 管理</span></button>
+          <button class="nav-item" data-route="assets"><span class="nav-ico"><svg class="icon"><use href="#i-layers"></use></svg></span><span>资源包 / 光影</span></button>
+          <button class="nav-item" data-route="saves"><span class="nav-ico"><svg class="icon"><use href="#i-map"></use></svg></span><span>存档</span></button>
+          <div class="nav-sep"></div>
+          <button class="nav-item" data-route="multiplayer"><span class="nav-ico"><svg class="icon"><use href="#i-signal"></use></svg></span><span>联机</span><span class="nav-dot" id="lan-dot"></span></button>
+          <button class="nav-item" data-route="server"><span class="nav-ico"><svg class="icon"><use href="#i-server"></use></svg></span><span>开服</span></button>
+          <button class="nav-item" data-route="voice"><span class="nav-ico"><svg class="icon"><use href="#i-mic"></use></svg></span><span>语音</span><span class="nav-badge" id="voice-badge" hidden></span></button>
+        </nav>
+
+        <div class="sidebar-spacer"></div>
+
+        <div class="sidebar-bottom">
+          <button class="nav-item" data-route="settings"><span class="nav-ico"><svg class="icon"><use href="#i-settings"></use></svg></span><span>设置</span></button>
+          <button class="nav-item" data-route="about"><span class="nav-ico"><svg class="icon"><use href="#i-shield"></use></svg></span><span>关于</span></button>
+          <div class="user-card" id="user-card" title="账号与设置"></div>
+          <div class="version-line">Aurora <span id="side-version">1.0.0</span> · 经典界面</div>
+        </div>
+      </aside>
+
+      <div class="workspace">
+        <header class="titlebar" id="titlebar">
+          <div class="titlebar-left">
+            <div class="page-title" id="page-title">首页</div>
+            <div class="page-crumb" id="page-crumb">欢迎回来</div>
+          </div>
+          <div class="titlebar-right">
+            <button class="win-btn" id="dl-toggle" title="下载任务详情"><svg class="icon"><use href="#i-download"></use></svg></button>
+            <div class="net-pill" id="net-pill" title="网络延迟"><span class="net-bars" id="net-bars"><i></i><i></i><i></i><i></i></span><span id="net-text">就绪</span></div>
+            <div class="window-controls">
+              <button class="win-btn" id="win-min" title="最小化"><svg class="icon"><use href="#i-minimize"></use></svg></button>
+              <button class="win-btn" id="win-max" title="最大化"><svg class="icon"><use href="#i-maximize"></use></svg></button>
+              <button class="win-btn win-close" id="win-close" title="关闭"><svg class="icon"><use href="#i-close"></use></svg></button>
+            </div>
+          </div>
+        </header>
+
+        <main class="page-scroll" id="page"></main>
+
+        <footer class="statusbar">
+          <div class="status-left">
+            <span class="status-item"><svg class="icon"><use href="#i-box"></use></svg><span id="status-version">未选择版本</span></span>
+            <span class="status-item"><svg class="icon"><use href="#i-cpu"></use></svg><span id="status-memory">4 GB</span></span>
+            <span class="status-item"><svg class="icon"><use href="#i-coffee"></use></svg><span id="status-java">Java 自动</span></span>
+          </div>
+          <div class="status-right">
+            <span class="status-item" id="status-lan"><span class="dot"></span>局域网发现中</span>
+            <span class="status-item status-link" id="status-voice"><svg class="icon"><use href="#i-mic"></use></svg>语音未开启</span>
+          </div>
+        </footer>
+      </div>
+    </div>
+
+    <div id="install-dock" class="install-dock" hidden>
+      <div class="install-dock-head">
+        <div class="install-dock-title"><span class="spinner"></span><span id="install-title">准备下载…</span></div>
+        <span id="install-percent">0%</span>
+      </div>
+      <div class="progress-track"><div class="progress-fill" id="install-fill"></div></div>
+      <div class="install-dock-sub" id="install-sub"></div>
+    </div>
+
+    <div id="dl-panel" class="dl-panel" hidden>
+      <div class="dl-head">
+        <div class="dl-title"><span class="dl-dot"></span><span id="dl-name">下载任务</span></div>
+        <button class="win-btn" id="dl-close" title="收起"><svg class="icon"><use href="#i-close"></use></svg></button>
+      </div>
+      <div class="dl-grid" id="dl-grid"></div>
+      <div class="dl-spark">
+        <div class="dl-spark-head"><span>实时吞吐</span><span id="dl-spark-peak">等待数据</span></div>
+        <svg class="dl-spark-svg" viewBox="0 0 320 40" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="dl-spark-grad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#4ade80" stop-opacity="0.5"></stop>
+              <stop offset="100%" stop-color="#4ade80" stop-opacity="0"></stop>
+            </linearGradient>
+          </defs>
+          <path id="dl-spark-area" fill="url(#dl-spark-grad)"></path>
+          <path id="dl-spark-line" fill="none" stroke="#4ade80" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"></path>
+          <circle id="dl-spark-dot" r="2.6" fill="#4ade80"></circle>
+        </svg>
+      </div>
+      <div class="dl-bar"><div class="dl-bar-fill" id="dl-bar-fill"></div></div>
+      <div class="dl-row dl-row-main">
+        <span id="dl-percent">0%</span>
+        <span id="dl-size">0 B / 0 B</span>
+        <span id="dl-eta">剩余 --</span>
+      </div>
+      <div class="dl-row">
+        <span id="dl-conn">并发 0</span>
+        <span id="dl-speed">0 B/s</span>
+      </div>
+    </div>
+
+    <div id="toast-root" class="toast-root"></div>
+    <div id="modal-root"></div>
+    <script type="module" src="./js/app.js"></script>
+  </body>
+</html>

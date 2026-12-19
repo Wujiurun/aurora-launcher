@@ -1,0 +1,2651 @@
+diff --git a/README.md b/README.md
+--- a/README.md
++++ b/README.md
+@@ -55,8 +55,8 @@
+ | 游戏日志 | 实时抓取 stdout/stderr 并格式化显示，退出时给出崩溃原因提示 |
+ | Mod 管理 | 从 Modrinth 搜索、按版本与加载器过滤后一键安装；本地 Mod 列表可启用/禁用/删除；**检查更新**（用 jar 的 sha1 在 Modrinth 反查来源，支持单个/全部更新） |
+ | 资源包 / 光影 | 扫描 `resourcepacks` / `shaderpacks`，`.zip` 一键安装（重名自动加后缀）、删除到回收站、打开文件夹；**可在线搜索 Modrinth 并直接安装**；资源包在游戏内启用，光影配 Iris/OptiFine |
+-| 整合包 / 版本隔离 | 导入 Modrinth `.mrpack`：自动装好对应 Minecraft + 加载器，mods/配置进 `<数据根>/instances/<名字>`，不污染其他版本；版本页可手动给任意版本设置独立游戏目录 |
+-| 实例导入 / 导出 | 选一个别的启动器的 `.minecraft`（HMCL / PCL2 / 官方 / MultiMC），复制版本、Mod、资源包、光影；也可以把当前实例导出成 zip 发给别人 |
++| 整合包 / 版本隔离 | 导入 Modrinth `.mrpack`：自动装好对应 Minecraft + 加载器，mods/配置进 `<数据根>/instances/<名字>`，不污染其他版本；同目录下已经下好的同名 mod/光影校验后直接复用，不重复下载；也支持「完整整合包 .zip」一键离线导出/导入（包含实例、版本、libraries、assets 和 Java 运行时） |
++| 实例导入 / 导出 | 选一个别的启动器的 `.minecraft`（HMCL / PCL2 / 官方 / MultiMC），复制版本、Mod、资源包、光影；也可以把当前实例导出成 zip 发给别人；Mod 管理里还能导出「完整整合包」离线环境 |
+ | 下载可视化 | aria2 风格的分块进度矩阵 + 实时吞吐波形：真实字节流驱动的速度/剩余时间/并发数，左下角常驻浮层；顶栏信号条实时显示 Mojang / Modrinth / BMCLAPI 的握手延迟，下载时直接显示实时速度 |
+ | 存档 | 列出存档、从文件夹或 zip 导入、导出为 zip、打开存档目录 |
+ | 本机开服 | 一键下载官方服务端、生成 `eula.txt` / `server.properties`，起一个离线验证的服务器；控制台实时输出、可发命令（`list` / `op` / `whitelist`），自动统计在线人数，界面直接给出给朋友用的 `IP:端口`；一键放行防火墙端口（UAC 提权加 `netsh` 入站规则） |
+@@ -162,7 +162,7 @@
+       java.js           Java 探测与 Temurin 下载
+       mods.js           Mod 扫描、Modrinth 搜索与安装
+       assets.js         资源包 / 光影管理
+-      modpacks.js       Modrinth 整合包（.mrpack）导入
++      modpacks.js       Modrinth 整合包（.mrpack）导入、本地文件复用、完整环境离线导出/导入
+       instances.js      版本隔离（游戏目录解析、实例映射）
+       saves.js          存档导入导出
+       server.js         本机开服
+@@ -186,9 +186,9 @@
+ 2. **下载中心**选版本（可选 Fabric / Forge / NeoForge），等待安装完成。
+ 3. **首页**选账号和版本，点启动。离线账号直接输名字，UUID 是名字的 MD5（v3），同一名字每次一致。
+ 4. **Mod / 资源包光影**页可以从 Modrinth 装 Mod、把本地 zip 放进对应目录。
+-5. **下载中心 → 整合包** 可导入 `.mrpack`：自动装版本和加载器，mods/配置进独立实例（版本页会标「独立目录」）。
++5. **下载中心 → 整合包** 可导入 `.mrpack`：自动装版本和加载器，mods/配置进独立实例（版本页会标「独立目录」）；同一目录下已有的同名 mod/光影会校验后复用。需要整台环境搬走时，用 **Mod 管理 → 导出完整整合包（.zip）** / **下载中心 → 导入完整整合包（.zip）**，包含实例、版本、libraries、assets 和 `data/runtime` 里的 Java，导入不下载游戏或 Java 文件。
+    **版本管理**每行的层叠图标可以手动给某个版本指定独立游戏目录，或取消隔离（文件保留）。
+-6. **版本管理 → 导入现有实例** 可以从 HMCL / PCL2 等目录复制版本与 Mod；**Mod 管理 → 导出整合包** 把当前实例打成 zip 发给别人。
++6. **版本管理 → 导入现有实例** 可以从 HMCL / PCL2 等目录复制版本与 Mod；**Mod 管理 → 导出 Mods 包** 导出轻量的 mods/config 包，**导出完整整合包（.zip）** 导出含游戏环境和 Java 的完整压缩包。
+ 7. **联机**页在同一 Wi-Fi 下会自动发现别人开的局域网世界；跨网络用 ZeroTier / Tailscale。
+ 8. 想语音：主机在**语音**页开房间（记住端口和房间码），其他人填主机地址 + 端口 + 房间码加入。进游戏后不用切窗口：**默认就是开麦**，想静一下按 **F9** 关麦，再按一下开（也可以把语音窗口置顶，用窗口里的按钮）。
+ 
+@@ -248,7 +248,7 @@
+ - 语音是"房主开端口、其他人直连"的模式，跨公网需要自己做端口映射；走虚拟局域网（ZeroTier / Tailscale 等）最省事。采样率 16 kHz，够聊天，不是音乐级。
+ - Forge 安装器要求游戏目录里存在 `launcher_profiles.json`，启动器会自动补一个空的（否则 Forge 安装器会直接退出）。
+ - Mod 只索引 Modrinth，不处理 CurseForge；Mod 依赖关系不自动解析。
+-- **整合包只支持 Modrinth `.mrpack`**（CurseForge 的 zip 需要 CurseForge API key，暂不支持）；Quilt 加载器还没有安装实现，遇到会明确报错。
++- **整合包只支持 Modrinth `.mrpack`**（CurseForge 的 zip 需要 CurseForge API key，暂不支持）；Quilt 加载器还没有安装实现，遇到会明确报错。完整整合包导出为 Aurora 专属 `.zip`（含游戏环境与 Java），不是 Modrinth 标准格式。
+ - 打包只配了 Windows：x64 安装版 + 便携版；Arm64 另有便携版（`build/builder-arm64.json`），macOS / Linux 端还没做。
+ 
+ ## 安全设计
+diff --git a/src/main/diagnostics.js b/src/main/diagnostics.js
+--- a/src/main/diagnostics.js
++++ b/src/main/diagnostics.js
+@@ -3,14 +3,15 @@
+ /**
+  * 诊断数据源 —— 给「系统状态 / 软件日志 / 软件状态」三个独立面板和主界面的遥测栏喂数据。
+  *
+- * 全部走 Node 内置能力（os / fs / process），不引第三方依赖，也不 shell 出去调 top/df，
+- * 这样在 Windows 和 Linux 上行为一致（个别字段在 Windows 上取不到就返回 null，前端显示「—」）。
++ * 走 Node 内置能力（os / fs / process），不引第三方依赖；Windows 网速计数用系统自带的
++ * netstat -e，Linux 用 /proc/net/dev，个别字段取不到就返回 null，前端显示「—」。
+  */
+ 
+ const fs = require('fs');
+ const path = require('path');
+ const os = require('os');
+ const net = require('net');
++const { execFileSync } = require('child_process');
+ const { LOG_DIR } = require('./paths');
+ 
+ const MAX_TAIL_BYTES = 256 * 1024;
+@@ -20,6 +21,8 @@
+   lastNetAt: 0,
+   lastCpu: null,
+   lastCpuAt: 0,
++  lastCpuTimes: null,
++  lastCpuTimesAt: 0,
+ };
+ 
+ function safe(fn, fallback = null) {
+@@ -30,8 +33,41 @@
+   }
+ }
+ 
+-/** /proc/net/dev → 所有非 lo 网卡的累计收发字节（Linux）。取不到返回 null。 */
++/**
++ * 解析 Windows `netstat -e` 的字节累计值。
++ * 英文：Bytes <received> <sent>；中文：字节 <received> <sent>。
++ */
++function parseNetstatBytes(text) {
++  const raw = String(text || '');
++  const lines = raw.split(/\r?\n/);
++  const header = lines.findIndex((line) => /Received\s+Sent/i.test(line));
++  const start = header >= 0 ? header + 1 : 0;
++  for (let i = start; i < lines.length; i += 1) {
++    const parts = lines[i].trim().split(/\s+/).filter(Boolean);
++    if (parts.length >= 3 && /^\d+$/.test(parts[1]) && /^\d+$/.test(parts[2])) {
++      return { rx: Number(parts[1]), tx: Number(parts[2]) };
++    }
++    if (parts.length === 2 && /^\d+$/.test(parts[0]) && /^\d+$/.test(parts[1])) {
++      return { rx: Number(parts[0]), tx: Number(parts[1]) };
++    }
++  }
++  const m = raw.match(/(?:Bytes|字节)\s+(\d+)\s+(\d+)/i);
++  return m ? { rx: Number(m[1]), tx: Number(m[2]) } : null;
++}
++
++/** 读取所有非 lo 网卡的累计收发字节（Linux: /proc/net/dev，Windows: netstat -e）。取不到返回 null。 */
+ function readNetCounters() {
++  if (process.platform === 'win32') {
++    return safe(() => {
++      const systemNetstat = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'netstat.exe');
++      const output = execFileSync(fs.existsSync(systemNetstat) ? systemNetstat : 'netstat.exe', ['-e'], {
++        encoding: 'utf8',
++        windowsHide: true,
++        timeout: 3000,
++      });
++      return parseNetstatBytes(output);
++    });
++  }
+   return safe(() => {
+     const text = fs.readFileSync('/proc/net/dev', 'utf8');
+     let rx = 0;
+@@ -54,13 +90,50 @@
+   });
+ }
+ 
++/** os.cpus() 的累计时间，用来算整机 CPU 使用率（Windows 没有 os.loadavg）。 */
++function readCpuTimes() {
++  return safe(() => {
++    let idle = 0;
++    let total = 0;
++    for (const cpu of os.cpus() || []) {
++      const t = cpu.times || {};
++      const i = Number(t.idle) || 0;
++      idle += i;
++      total +=
++        i +
++        (Number(t.user) || 0) +
++        (Number(t.nice) || 0) +
++        (Number(t.sys) || 0) +
++        (Number(t.irq) || 0);
++    }
++    return { idle, total };
++  });
++}
++
++function systemCpuPercent() {
++  const now = Date.now();
++  const times = readCpuTimes();
++  const prev = state.lastCpuTimes;
++  const prevAt = state.lastCpuTimesAt;
++  state.lastCpuTimes = times;
++  state.lastCpuTimesAt = now;
++  if (!times || !prev || !prevAt) return 0;
++  if (now - prevAt <= 0) return 0;
++  const totalDelta = times.total - prev.total;
++  const idleDelta = times.idle - prev.idle;
++  if (totalDelta <= 0) return 0;
++  return Math.max(0, Math.min(100, ((totalDelta - idleDelta) / totalDelta) * 100));
++}
++
+ function readDisk(target) {
+   return safe(() => {
++    const resolved = path.resolve(target);
+     const st = fs.statfsSync(target);
+     const bsize = Number(st.bsize || st.frsize || 4096);
+     return {
+       total: Number(st.blocks) * bsize,
+       free: Number(st.bavail ?? st.bfree) * bsize,
++      mount: path.parse(resolved).root || '/',
+     };
+   });
+ }
+@@ -115,6 +188,9 @@
+   const netStats = netRates();
+   const load = safe(() => os.loadavg(), [0, 0, 0]);
+   const cores = cpus.length || 1;
++  const load1 = process.platform === 'win32' ? null : Number(load[0] || 0);
++  const procCpu = Number(processCpuPercent(cores).toFixed(1));
++  const cpuPercent = Number(systemCpuPercent().toFixed(1));
+   return {
+     at: Date.now(),
+     platform: process.platform,
+@@ -122,9 +198,9 @@
+     hostname: os.hostname(),
+     cores,
+     model: cpus[0]?.model || '',
+-    load1: Number(load[0] || 0),
+-    loadPercent: Math.min(100, Math.round((Number(load[0] || 0) / cores) * 100)),
+-    cpuPercent: Number(processCpuPercent(cores).toFixed(1)),
++    load1,
++    loadPercent: load1 == null ? 0 : Math.min(100, Math.round((load1 / cores) * 100)),
++    cpuPercent,
+     memTotal: total,
+     memFree: free,
+     memUsedPercent: total ? Math.round(((total - free) / total) * 100) : 0,
+@@ -135,6 +211,7 @@
+       heapTotal: mem.heapTotal,
+       external: mem.external,
+       uptimeSec: Math.round(process.uptime()),
++      cpuPercent: procCpu,
+     },
+     disk,
+     net: netStats,
+@@ -162,9 +239,14 @@
+           size: stat.size,
+           mtime: stat.mtimeMs,
+           truncated: start > 0,
+-          lines: picked.map((line) => {
++          lines: picked.map((rawLine) => {
++            const line = rawLine.replace(/\r$/, '');
+             const m = line.match(/^\[([^\]]+)\]\s*\[([A-Z]+)\]\s*(.*)$/);
+-            return m ? { time: m[1], level: m[2].toLowerCase(), text: m[3] } : { time: '', level: 'raw', text: line };
++            if (m) return { time: m[1], level: m[2].toLowerCase(), text: m[3] };
++            // 游戏日志： [22:27:06] [main/INFO] [logger]: ...
++            const g = line.match(/^\[([^\]]+)\]\s+\[[^\]]*?([A-Z]+)\]\s*(.*)$/i);
++            if (g) return { time: g[1], level: g[2].toLowerCase(), text: g[3] };
++            return { time: '', level: 'raw', text: line };
+           }),
+         };
+       } finally {
+@@ -404,5 +486,6 @@
+   buildStatusRequest,
+   parseStatusResponse,
+   readNetCounters,
++  parseNetstatBytes,
+   readDisk,
+ };
+diff --git a/src/main/index.js b/src/main/index.js
+--- a/src/main/index.js
++++ b/src/main/index.js
+@@ -67,14 +67,12 @@
+       ipc = new IpcController({ services, windows, staticServer });
+       services.lan.start();
+       const main = windows.createMainWindow();
+-      // 2026-12-06 拆窗后首次启动：把「遥测 / 日志流」两个小窗自动摆出来，让人一眼看到
+-      // 它们是独立窗口（默认只做一次，之后关掉就不会再自己弹）。
++      // 首次启动自动摆出「进程遥测」小窗（默认只做一次）；游戏日志等启动过一次游戏后再从侧栏打开。
+       if (!services.config.get('panelsAutoOpened')) {
+         main.webContents.once('did-finish-load', () => {
+           setTimeout(() => {
+             try {
+               windows.createPanelWindow('tele');
+-              windows.createPanelWindow('trace');
+               services.config.update((data) => {
+                 data.panelsAutoOpened = true;
+               });
+diff --git a/src/main/ipc.js b/src/main/ipc.js
+--- a/src/main/ipc.js
++++ b/src/main/ipc.js
+@@ -38,6 +38,70 @@
+   else if (/ETIMEDOUT|timeout/i.test(msg)) msg = `连接超时，请检查网络或换一个下载源：${msg}`;
+   return `${msg}${code}`;
+ }
++
++/** 找到最近一次游戏运行日志：优先 aurora-*.log（含 stdout/stderr），没有则用 latest.log。 */
++function findLatestGameLog(services) {
++  const { config, launcher } = services;
++  let status = null;
++  try {
++    status = launcher?.status?.() || null;
++  } catch {
++    status = null;
++  }
++  const versionId = status?.versionId || config.get('selectedVersionId') || '';
++  const dirs = [];
++  if (versionId) dirs.push(path.join(resolveGameDir(config, versionId), 'logs'));
++  const mainLogs = path.join(resolveGameDir(config), 'logs');
++  if (!dirs.some((d) => path.resolve(d) === path.resolve(mainLogs))) dirs.push(mainLogs);
++
++  const candidates = [];
++  for (const dir of dirs) {
++    let entries = [];
++    try {
++      entries = fs.readdirSync(dir, { withFileTypes: true });
++    } catch {
++      continue;
++    }
++    for (const entry of entries) {
++      if (!entry.isFile()) continue;
++      const kind =
++        entry.name === 'latest.log' ? 'latest' : /^aurora-.*\.log$/i.test(entry.name) ? 'launch' : '';
++      if (!kind) continue;
++      const file = path.join(dir, entry.name);
++      let stat = null;
++      try {
++        stat = fs.statSync(file);
++      } catch {
++        continue;
++      }
++      candidates.push({ file, kind, mtime: stat.mtimeMs, size: stat.size });
++    }
++  }
++  if (!candidates.length) return null;
++  const launches = candidates.filter((c) => c.kind === 'launch').sort((a, b) => b.mtime - a.mtime);
++  const latest = candidates.filter((c) => c.kind === 'latest').sort((a, b) => b.mtime - a.mtime)[0];
++  // 运行中优先本次启动的 aurora 日志（含 stderr）；不在运行时显示最近一次真正写过的游戏日志
++  // （例如手动启动/其它启动器跑过游戏时，latest.log 可能比旧的 aurora 日志更新）。
++  const chosen = status?.running ? launches[0] || latest : [...candidates].sort((a, b) => b.mtime - a.mtime)[0];
++  if (!chosen) return null;
++  return { ...chosen, versionId };
++}
++
++function latestGameLogData(services, lines = 300) {
++  const info = findLatestGameLog(services);
++  if (!info) {
++    return { file: '', kind: '', size: 0, mtime: 0, truncated: false, lines: [], error: '还没有游戏日志' };
++  }
++  const data = diagnostics.tailLog(Math.max(1, Math.min(2000, Number(lines) || 300)), info.file);
++  if (info.kind === 'launch') {
++    // 去掉 aurora 日志头部的启动参数行，避免几万字符的 args 刷屏。
++    data.lines = data.lines.filter(
++      (l) => !/^# (Aurora Launcher launch log|version:|java:|args:)/.test(l.text)
++    );
++  }
++  return { ...data, kind: info.kind, versionId: info.versionId };
++}
++
+ class IpcController {
+   constructor({ services, windows, staticServer }) {
+     this.services = services;
+@@ -45,6 +109,7 @@
+     this.staticServer = staticServer;
+     this.installTask = null;
+     this._sourceMeasure = null;
++    this._modpackBusy = false;
+     this._announcedServer = null;
+     this._register();
+     this._wireEvents();
+@@ -153,6 +218,16 @@
+     // 下载源配置在启动时先灌进网络层：自动模式依赖它排序，自定义镜像也靠它生成候选地址。
+     net.setCustomMirror(config.get('customDownloadSource') || '');
+     net.setSourceRanking(config.get('sourceRanking') || null);
++    const runModpackTask = async (fn) => {
++      if (this._modpackBusy) throw new Error('已有整合包导入/导出任务在进行，请稍候');
++      if (this.installTask) throw new Error('已有版本安装任务在进行，请稍候再导入/导出整合包');
++      this._modpackBusy = true;
++      try {
++        return await fn();
++      } finally {
++        this._modpackBusy = false;
++      }
++    };
+     this._handle('app:info', async () => ({
+       version: require('../../package.json').version,
+       electron: process.versions.electron,
+@@ -467,6 +542,7 @@
+     });
+     this._handle('versions:install', async (event, options) => {
+       if (this.installTask) throw new Error('已经有一个安装任务在进行了，请等它完成');
++      if (this._modpackBusy) throw new Error('整合包导入/导出正在进行，请稍后再安装版本');
+       const { kind = 'vanilla', mcVersion, loaderVersion = '' } = options || {};
+       if (!/^[A-Za-z0-9._-]+$/.test(String(mcVersion || ''))) throw new Error('版本名不合法');
+       this.installTask = { kind, mcVersion };
+@@ -635,28 +711,58 @@
+       return shell.openPath(dir);
+     });
+     this._handle('modpacks:inspect', async (event, file) => modpacks.inspect(String(file || '')));
+-    this._handle('modpacks:choose-and-import', async () => {
+-      const result = await dialog.showOpenDialog(this.windows.getMainWindow(), {
+-        title: '选择 Modrinth 整合包（.mrpack）',
+-        properties: ['openFile'],
+-        filters: [{ name: 'Modrinth 整合包', extensions: ['mrpack', 'zip'] }],
+-      });
+-      if (result.canceled || !result.filePaths[0]) return null;
+-      const file = result.filePaths[0];
+-      const res = await modpacks.install(file, {
+-        onProgress: (p) => this.windows.sendToMain('modpacks:progress', p),
+-      });
+-      return res;
+-    });
+-    this._handle('modpacks:export', async (event, versionId) => {
+-      const result = await dialog.showSaveDialog(this.windows.getMainWindow(), {
+-        title: '导出这个实例（mods / config / 资源包 / 光影）',
+-        defaultPath: `${String(versionId || 'instance')}-mods.zip`,
+-        filters: [{ name: 'ZIP', extensions: ['zip'] }],
+-      });
+-      if (result.canceled || !result.filePath) return null;
+-      return modpacks.export(String(versionId || ''), result.filePath);
+-    });
++    this._handle('modpacks:choose-and-import', async () =>
++      runModpackTask(async () => {
++        const result = await dialog.showOpenDialog(this.windows.getMainWindow(), {
++          title: '选择 Modrinth 整合包（.mrpack）',
++          properties: ['openFile'],
++          filters: [{ name: 'Modrinth 整合包', extensions: ['mrpack', 'zip'] }],
++        });
++        if (result.canceled || !result.filePaths[0]) return null;
++        const file = result.filePaths[0];
++        return modpacks.install(file, {
++          onProgress: (p) => this.windows.sendToMain('modpacks:progress', p),
++        });
++      })
++    );
++    this._handle('modpacks:choose-and-import-full', async () =>
++      runModpackTask(async () => {
++        const result = await dialog.showOpenDialog(this.windows.getMainWindow(), {
++          title: '选择完整整合包压缩包（.zip）',
++          properties: ['openFile'],
++          filters: [{ name: '完整整合包', extensions: ['zip'] }],
++        });
++        if (result.canceled || !result.filePaths[0]) return null;
++        return modpacks.importFullZip(result.filePaths[0], {
++          onProgress: (p) => this.windows.sendToMain('modpacks:progress', p),
++        });
++      })
++    );
++    this._handle('modpacks:export', async (event, versionId) =>
++      runModpackTask(async () => {
++        const result = await dialog.showSaveDialog(this.windows.getMainWindow(), {
++          title: '导出这个实例（mods / config / 资源包 / 光影）',
++          defaultPath: `${String(versionId || 'instance')}-mods.zip`,
++          filters: [{ name: 'ZIP', extensions: ['zip'] }],
++        });
++        if (result.canceled || !result.filePath) return null;
++        return modpacks.export(String(versionId || ''), result.filePath);
++      })
++    );
++    this._handle('modpacks:export-full', async (event, versionId) =>
++      runModpackTask(async () => {
++        const result = await dialog.showSaveDialog(this.windows.getMainWindow(), {
++          title: '导出完整整合包压缩包',
++          defaultPath: `${String(versionId || 'instance')}-完整整合包.zip`,
++          filters: [{ name: 'ZIP 压缩包', extensions: ['zip'] }],
++        });
++        if (result.canceled || !result.filePath) return null;
++        const targetZip = `${result.filePath.replace(/\.zip$/i, '')}.zip`;
++        return modpacks.exportFullZip(String(versionId || ''), targetZip, {
++          onProgress: (p) => this.windows.sendToMain('modpacks:progress', p),
++        });
++      })
++    );
+     this._handle('importers:scan', async () => {
+       const result = await dialog.showOpenDialog(this.windows.getMainWindow(), {
+         title: '选择另一个启动器的 .minecraft 目录',
+@@ -718,6 +824,8 @@
+       };
+     });
+     this._handle('diag:stats', async () => diagnostics.sample({ dataDir: BASE_DIR }));
++    this._handle('diag:appmetrics', async () => app.getAppMetrics());
++    this._handle('diag:gamelog', async (event, lines) => latestGameLogData(this.services, lines));
+     this._handle('diag:logs', async (event, lines) => diagnostics.tailLog(lines));
+     this._handle('diag:probe-server', async (event, host, port, timeoutMs) => {
+       const cleanHost = String(host || '').trim();
+@@ -921,6 +1029,11 @@
+       await ensureDir(LOG_DIR);
+       return shell.openPath(file);
+     });
++    this._handle('system:open-game-log-file', async () => {
++      const info = findLatestGameLog(this.services);
++      if (!info) throw new Error('还没有游戏日志，请先启动一次游戏');
++      return shell.openPath(info.file);
++    });
+     this._handle('window:minimize', async (event) => {
+       BrowserWindow.fromWebContents(event.sender)?.minimize();
+       return true;
+diff --git a/src/main/launcher/archive.js b/src/main/launcher/archive.js
+new file mode 100644
+--- /dev/null
++++ b/src/main/launcher/archive.js
+@@ -0,0 +1,157 @@
++'use strict';
++
++/**
++ * 完整整合包（zip）的创建和解压。
++ *
++ * Windows 10/11 自带 bsdtar，用它流式压缩/解压，避免把几 GB 的数据一次性读进内存。
++ * 其它平台优先用 zip/unzip 命令，不存在时回退到项目已有的 adm-zip。
++ */
++
++const fs = require('fs');
++const fsp = fs.promises;
++const path = require('path');
++const AdmZip = require('adm-zip');
++const { execFile } = require('child_process');
++const { promisify } = require('util');
++
++const execFileAsync = promisify(execFile);
++const MAX_ARCHIVE_ENTRIES = 200000;
++const MAX_ARCHIVE_BYTES = 200 * 1024 * 1024 * 1024;
++const EXEC_MAX_BUFFER = 64 * 1024 * 1024;
++
++function windowsTar() {
++  if (process.platform !== 'win32') return '';
++  const explicit = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe');
++  return fs.existsSync(explicit) ? explicit : 'tar.exe';
++}
++
++function validateArchiveEntry(rawName) {
++  const name = String(rawName || '')
++    .replace(/\\/g, '/')
++    .replace(/^\.\/+/, '');
++  if (!name) return;
++  if (
++    name.startsWith('/') ||
++    /^[A-Za-z]:/.test(name) ||
++    /[\u0000-\u001f\u007f]/.test(name)
++  ) {
++    throw new Error(`压缩包里有非法路径：${rawName}`);
++  }
++  const parts = name.split('/').filter(Boolean);
++  for (const part of parts) {
++    if (
++      part === '.' ||
++      part === '..' ||
++      /[<>:"|?*]/.test(part) ||
++      /[ .]$/.test(part) ||
++      /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(part)
++    ) {
++      throw new Error(`压缩包里有非法路径：${rawName}`);
++    }
++  }
++}
++
++async function maybeRun(command, args, options) {
++  try {
++    return await execFileAsync(command, args, {
++      windowsHide: true,
++      maxBuffer: EXEC_MAX_BUFFER,
++      ...options,
++    });
++  } catch (e) {
++    if (/非法路径/.test(String(e.message || ''))) throw e;
++    return null;
++  }
++}
++
++async function zipDirectory(sourceDir, zipFile) {
++  const src = path.resolve(String(sourceDir || ''));
++  const out = path.resolve(String(zipFile || ''));
++  await fsp.mkdir(path.dirname(out), { recursive: true });
++  await fsp.rm(out, { force: true }).catch(() => {});
++
++  const tar = windowsTar();
++  if (tar) {
++    const result = await maybeRun(tar, ['--format=zip', '-c', '-f', out, '-C', src, '.'], {});
++    if (result) {
++      // bsdtar 的 -a 按扩展名猜格式且大小写敏感；显式指定 zip 后再核对 PK 文件头。
++      let valid = false;
++      try {
++        const handle = await fsp.open(out, 'r');
++        try {
++          const header = Buffer.alloc(4);
++          await handle.read(header, 0, 4, 0);
++          valid = header[0] === 0x50 && header[1] === 0x4b && header[2] === 0x03 && header[3] === 0x04;
++        } finally {
++          await handle.close();
++        }
++      } catch {
++        valid = false;
++      }
++      if (valid) return out;
++      await fsp.rm(out, { force: true }).catch(() => {});
++    }
++    await fsp.rm(out, { force: true }).catch(() => {});
++  }
++
++  if (process.platform !== 'win32') {
++    const result = await maybeRun('zip', ['-r', '-q', out, '.'], { cwd: src });
++    if (result) return out;
++    await fsp.rm(out, { force: true }).catch(() => {});
++  }
++
++  const zip = new AdmZip();
++  zip.addLocalFolder(src);
++  zip.writeZip(out);
++  return out;
++}
++
++async function unzipDirectory(zipFile, destDir) {
++  const archive = path.resolve(String(zipFile || ''));
++  const dest = path.resolve(String(destDir || ''));
++  await fsp.mkdir(dest, { recursive: true });
++
++  const tar = windowsTar();
++  if (tar) {
++    const listed = await maybeRun(tar, ['-tf', archive], {});
++    if (listed) {
++      const lines = String(listed.stdout || '').split(/\r?\n/);
++      for (const line of lines) {
++        if (line) validateArchiveEntry(line);
++      }
++      const result = await maybeRun(tar, ['-xf', archive, '-C', dest], {});
++      if (result) return dest;
++      await fsp.rm(dest, { recursive: true, force: true }).catch(() => {});
++      await fsp.mkdir(dest, { recursive: true });
++    }
++  }
++
++  if (process.platform !== 'win32') {
++    const listed = await maybeRun('unzip', ['-Z1', archive], {});
++    if (listed) {
++      const lines = String(listed.stdout || '').split(/\r?\n/);
++      for (const line of lines) {
++        if (line) validateArchiveEntry(line);
++      }
++      const result = await maybeRun('unzip', ['-q', '-o', archive, '-d', dest], {});
++      if (result) return dest;
++      await fsp.rm(dest, { recursive: true, force: true }).catch(() => {});
++      await fsp.mkdir(dest, { recursive: true });
++    }
++  }
++
++  const zip = new AdmZip(archive);
++  let count = 0;
++  let total = 0;
++  for (const entry of zip.getEntries()) {
++    validateArchiveEntry(entry.entryName);
++    count += 1;
++    if (count > MAX_ARCHIVE_ENTRIES) throw new Error('压缩包条目太多，不像是完整整合包');
++    total += Number(entry.header?.size || 0);
++    if (total > MAX_ARCHIVE_BYTES) throw new Error('压缩包解压后太大，超出上限');
++  }
++  zip.extractAllTo(dest, true);
++  return dest;
++}
++
++module.exports = { zipDirectory, unzipDirectory, validateArchiveEntry };
+diff --git a/src/main/launcher/aria2.js b/src/main/launcher/aria2.js
+--- a/src/main/launcher/aria2.js
++++ b/src/main/launcher/aria2.js
+@@ -146,15 +146,36 @@
+   const lines = [];
+   for (const task of tasks) {
+     const rawUrls = Array.isArray(task.urls) && task.urls.length ? task.urls : [task.url];
+-    const urls = [...new Set(rawUrls.map((u) => String(u || '').trim()).filter(Boolean))];
++    const urls = [
++      ...new Set(
++        rawUrls
++          .map((u) => {
++            const text = String(u || '').trim();
++            if (!text || /\s/.test(text)) return '';
++            try {
++              const parsed = new URL(text);
++              if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return '';
++              return text;
++            } catch {
++              return '';
++            }
++          })
++          .filter(Boolean)
++      ),
++    ];
+     if (!urls.length) continue;
+-    // aria2 input-file 允许一个任务写多个 URI（逐行），会按顺序尝试镜像。
+-    for (const url of urls) lines.push(url);
+     const dir = path.dirname(task.dest);
+     const name = path.basename(task.dest);
++    // aria2 的 input-file 里，同一个任务的多个 URI 必须写在同一行、用 TAB 分隔；
++    // 写成多行会被当成多个独立下载任务（还会让后续 URI 覆盖目标文件）。
++    if (/[\u0000-\u001f\u007f]/.test(dir) || /[\u0000-\u001f\u007f]/.test(name)) {
++      throw new Error('aria2 输入包含非法控制字符');
++    }
++    lines.push(urls.join('\t'));
+     lines.push(`  dir=${dir}`);
+     lines.push(`  out=${name}`);
+-    if (task.sha1) lines.push(`  checksum=sha-1=${String(task.sha1).toLowerCase()}`);
++    const sha1 = String(task.sha1 || '').trim().toLowerCase();
++    if (/^[0-9a-f]{40}$/.test(sha1)) lines.push(`  checksum=sha-1=${sha1}`);
+     // 每个 URI 之后空行分隔（aria2 也接受连续块，但空行更稳）
+     lines.push('');
+   }
+@@ -220,8 +241,16 @@
+     const size = fileSize(task.dest);
+     const expect = Number(task.size) || 0;
+     if (size && (!expect || size === expect)) {
+-      result.ok.push(task);
+-      continue;
++      let valid = true;
++      if (task.verifyExisting && task.sha1) {
++        const actual = await hashFile(task.dest).catch(() => '');
++        valid = actual === String(task.sha1).toLowerCase();
++      }
++      if (valid) {
++        result.ok.push(task);
++        continue;
++      }
++      removeQuietly(task.dest);
+     }
+     // 文件比预期还大，说明之前下坏了，直接删掉重下；比预期小则留给 aria2 续传
+     if (size && expect && size > expect) removeQuietly(task.dest);
+@@ -232,7 +261,7 @@
+   const workDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'aurora-aria2-'));
+   const inputFile = path.join(workDir, 'input.txt');
+   // aria2 只负责加速：每个任务先把下载源/测速/自定义源解析成镜像候选，再喂给 aria2。
+-  // 候选顺序与内置下载引擎一致，最多取前 4 个，避免 input-file 过长。
++  // 候选顺序与内置下载引擎一致，最多取前 6 个，避免 input-file 过长。
+   const inputTasks = pending.map((task) => {
+     let urls = [task.url];
+     try {
+@@ -240,7 +269,8 @@
+     } catch {
+       /* 解析失败就回退原始 URL */
+     }
+-    return { ...task, urls: [...new Set(urls)].slice(0, 4) };
++    if (Array.isArray(task.alternates)) urls = urls.concat(task.alternates);
++    return { ...task, urls: [...new Set(urls)].slice(0, 6) };
+   });
+   await fsp.writeFile(inputFile, buildInputFile(inputTasks), 'utf8');
+ 
+@@ -341,6 +371,8 @@
+     endTransfer(task.dest);
+     if (error) {
+       removeQuietly(`${task.dest}.aria2`);
++      // 校验失败的文件不能留给内置引擎：同大小会让它误判“已下完”。
++      removeQuietly(task.dest);
+       result.failed.push({ task, error });
+     } else {
+       removeQuietly(`${task.dest}.aria2`);
+diff --git a/src/main/launcher/launch.js b/src/main/launcher/launch.js
+--- a/src/main/launcher/launch.js
++++ b/src/main/launcher/launch.js
+@@ -57,20 +57,40 @@
+   return null;
+ }
+ 
+-function buildClasspath(resolved, librariesDir) {
++function usesFmlModuleLoader(resolved) {
++  const jvmArgs = flattenArguments(resolved?.arguments?.jvm, {
++    has_custom_resolution: true,
++    has_quick_plays_support: true,
++  });
++  return jvmArgs.some(
++    (arg) =>
++      typeof arg === 'string' &&
++      (arg.startsWith('-DlibraryDirectory=') || arg.startsWith('-DignoreList='))
++  );
++}
++
++function buildClasspath(resolved, librariesDir, versionId = resolved.id) {
+   const entries = [];
+   const seen = new Set();
++  // Forge/NeoForge（FML）自己用 -DlibraryDirectory 里的 client-srg / extra / patched client
++  // 拼出 minecraft 模块。继承来的原版 1.20.1.jar 不应再放进 -cp，否则 BootstrapLauncher
++  // 会同时得到 minecraft 和 _1._20._1 两个导出相同包的模块，启动直接报 ResolutionException。
++  const skipInheritedJar =
++    resolved.jar && usesFmlModuleLoader(resolved) && resolved.clientJarId && resolved.clientJarId !== versionId
++      ? path.resolve(resolved.jar)
++      : '';
+   for (const lib of resolved.libraries || []) {
+     if (!lib || !lib.name) continue;
+     if (!evaluateRules(lib.rules, { has_custom_resolution: true, has_quick_plays_support: true })) continue;
+     const rel = findArtifactPath(lib);
+     if (!rel) continue;
+     const full = path.join(librariesDir, rel);
++    if (skipInheritedJar && path.resolve(full) === skipInheritedJar) continue;
+     if (seen.has(full)) continue;
+     seen.add(full);
+     entries.push(full);
+   }
+-  if (resolved.jar) entries.push(resolved.jar);
++  if (resolved.jar && path.resolve(resolved.jar) !== skipInheritedJar) entries.push(resolved.jar);
+   return entries.join(path.delimiter);
+ }
+ 
+diff --git a/src/main/launcher/modpacks.js b/src/main/launcher/modpacks.js
+--- a/src/main/launcher/modpacks.js
++++ b/src/main/launcher/modpacks.js
+@@ -12,20 +12,180 @@
+ const fs = require('fs');
+ const fsp = fs.promises;
+ const path = require('path');
++const os = require('os');
++const crypto = require('crypto');
+ const AdmZip = require('adm-zip');
+-const { ensureDir, pathExists, rmrf } = require('../util/fs');
+-const { downloadFile } = require('../util/net');
++const { ensureDir, pathExists, readJson, rmrf } = require('../util/fs');
++const { TaskPool } = require('../util/net');
+ const { slugify, instancePath, setInstance, removeInstance, resolveGameDir } = require('./instances');
++const { zipDirectory, unzipDirectory } = require('./archive');
+ 
+ const MAX_ENTRIES = 20000;
+ const MAX_UNCOMPRESSED = 4 * 1024 * 1024 * 1024;
+-
++const FULL_FORMAT = 'aurora-full/1';
++const EXPORT_SKIP = new Set(['versions', 'libraries', 'assets', 'logs', 'crash-reports', 'downloads', 'pack']);
++
++function hashFileWith(file, algo) {
++  return new Promise((resolve, reject) => {
++    const hash = crypto.createHash(algo);
++    const stream = fs.createReadStream(file);
++    stream.on('data', (chunk) => hash.update(chunk));
++    stream.on('error', reject);
++    stream.on('end', () => resolve(hash.digest('hex')));
++  });
++}
++
++// Modrinth 文件走 MCIM 文件镜像；镜像失败由 alternates 回退官方 CDN。
++function modrinthMirrorUrl(url) {
++  try {
++    const parsed = new URL(url);
++    if (parsed.hostname.toLowerCase() === 'cdn.modrinth.com') {
++      return `https://mod.mcimirror.top${parsed.pathname}${parsed.search}`;
++    }
++  } catch {
++    /* ignore */
++  }
++  return '';
++}
++
++/**
++ * 从 .mrpack 所在目录递归找同名校验过的本地文件。
++ * 用户把整合包和已经下好的 jar 放在一起时，可以跳过重复下载。
++ */
++async function findLocalFiles(packFile, files, { extraRoots = [], maxDepth = 6, maxFiles = 8000 } = {}) {
++  const excluded = path.resolve(packFile);
++  const roots = [path.dirname(excluded), ...extraRoots.map((p) => path.resolve(String(p)))]
++    .filter((p, index, all) => p && all.indexOf(p) === index && fs.existsSync(p));
++  const wanted = new Map();
++  for (const item of files) {
++    let rel;
++    try {
++      rel = normalizeRelPath(item.path);
++    } catch {
++      continue;
++    }
++    const base = path.basename(rel).toLowerCase();
++    if (!wanted.has(base)) wanted.set(base, []);
++    wanted.get(base).push(item);
++  }
++  const matches = new Map();
++  const hashCache = new Map();
++  let seen = 0;
++  const visit = async (dir, depth) => {
++    if (depth > maxDepth || seen >= maxFiles) return;
++    let entries;
++    try {
++      entries = await fsp.readdir(dir, { withFileTypes: true });
++    } catch {
++      return;
++    }
++    for (const entry of entries) {
++      if (seen >= maxFiles) return;
++      const full = path.join(dir, entry.name);
++      if (entry.isDirectory()) {
++        if (entry.name === 'node_modules' || entry.name === '.git') continue;
++        await visit(full, depth + 1);
++        continue;
++      }
++      if (!entry.isFile()) continue;
++      seen += 1;
++      if (path.resolve(full) === excluded) continue;
++      const candidates = wanted.get(entry.name.toLowerCase());
++      if (!candidates || !candidates.length) continue;
++      let stat;
++      try {
++        stat = await fsp.stat(full);
++      } catch {
++        continue;
++      }
++      for (const item of candidates) {
++        if (matches.has(item.path)) continue;
++        const expectedSize = Number(item.fileSize);
++        if (Number.isFinite(expectedSize) && expectedSize > 0 && expectedSize !== stat.size) continue;
++        const algo = item.hashes?.sha1 ? 'sha1' : item.hashes?.sha512 ? 'sha512' : '';
++        if (!algo) continue;
++        const cacheKey = `${full}|${algo}`;
++        let digest = hashCache.get(cacheKey);
++        if (digest == null) {
++          digest = await hashFileWith(full, algo).catch(() => '');
++          hashCache.set(cacheKey, digest);
++        }
++        if (digest && digest.toLowerCase() === String(item.hashes[algo]).toLowerCase()) {
++          matches.set(item.path, full);
++          break;
++        }
++      }
++    }
++  };
++  for (const root of roots) await visit(root, 0);
++  return matches;
++}
++
++/** 合并复制：库/资源等默认同大小跳过；版本和 runtime 可强制覆盖，避免混装。 */
+ function normalizeRelPath(rel) {
+   const s = String(rel || '').replace(/\\/g, '/');
+-  if (!s || s.startsWith('/') || /^[A-Za-z]:/.test(s) || s.split('/').includes('..')) {
++  if (
++    !s ||
++    s.startsWith('/') ||
++    /^[A-Za-z]:/.test(s) ||
++    /[\u0000-\u001f\u007f]/.test(s) ||
++    s
++      .split('/')
++      .some(
++        (part) =>
++          !part ||
++          part === '.' ||
++          part === '..' ||
++          /[<>:"|?*]/.test(part) ||
++          /[ .]$/.test(part) ||
++          /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(part)
++      )
++  ) {
+     throw new Error(`整合包里有非法路径：${rel}`);
+   }
+   return s;
++}
++
++function safeHttpUrl(value) {
++  const raw = String(value || '').trim();
++  if (!raw || /\s/.test(raw)) throw new Error(`整合包里有非法下载地址：${value}`);
++  let parsed;
++  try {
++    parsed = new URL(raw);
++  } catch {
++    throw new Error(`整合包里有非法下载地址：${value}`);
++  }
++  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
++    throw new Error(`整合包里有非法下载地址：${value}`);
++  }
++  return parsed.href;
++}
++
++function isSafeVersionId(value) {
++  const id = String(value || '');
++  return (
++    id.length > 0 &&
++    id.length <= 120 &&
++    /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(id) &&
++    !id.includes('..') &&
++    !id.endsWith('.')
++  );
++}
++
++async function findFullRoot(dir) {
++  if (await pathExists(path.join(dir, 'aurora-full.json'))) return dir;
++  let entries = [];
++  try {
++    entries = await fsp.readdir(dir, { withFileTypes: true });
++  } catch {
++    return '';
++  }
++  for (const entry of entries) {
++    if (!entry.isDirectory() || entry.name.startsWith('.')) continue;
++    const candidate = path.join(dir, entry.name);
++    if (await pathExists(path.join(candidate, 'aurora-full.json'))) return candidate;
++  }
++  return '';
+ }
+ 
+ function parseIndex(text) {
+@@ -147,7 +307,410 @@
+     return { targetZip, gameDir, groups };
+   }
+ 
+-  async install(file, { onProgress = null } = {}) {
++  async _versionInfo(versionId, gameDir, baseGameDir) {
++    const id = String(versionId || '');
++    const packMeta = await readJson(path.join(gameDir, '.aurora-pack.json'), null);
++    const auroraMeta = await readJson(path.join(baseGameDir, 'versions', id, 'aurora.json'), null);
++    let minecraft = (packMeta && packMeta.minecraft) || (auroraMeta && auroraMeta.mcVersion) || '';
++    let loader = (packMeta && packMeta.loader) || (auroraMeta && auroraMeta.loader) || '';
++    let loaderVersion = (packMeta && packMeta.loaderVersion) || (auroraMeta && auroraMeta.loaderVersion) || '';
++    const dirName = path.basename(gameDir);
++    const name =
++      (packMeta && packMeta.name) ||
++      (dirName && dirName !== '.minecraft' ? dirName : id);
++    if (!minecraft) {
++      const vjson = await readJson(path.join(baseGameDir, 'versions', id, `${id}.json`), null);
++      if (vjson) {
++        if (vjson.inheritsFrom) minecraft = String(vjson.inheritsFrom);
++        else if (/^\d+(?:\.\d+)*/.test(id)) minecraft = id;
++      }
++    }
++    if (!loader) {
++      const lower = id.toLowerCase();
++      if (lower.includes('neoforge')) loader = 'neoforge';
++      else if (lower.includes('forge')) loader = 'forge';
++      else if (lower.includes('fabric')) loader = 'fabric';
++      else if (lower.includes('quilt')) loader = 'quilt';
++      else loader = 'vanilla';
++    }
++    if (!loaderVersion && loader !== 'vanilla') {
++      let match = null;
++      if (loader === 'forge') match = /-forge-(.+)$/i.exec(id);
++      else if (loader === 'neoforge') match = /-neoforge-(.+)$/i.exec(id);
++      else if (loader === 'fabric') {
++        match = /^fabric-loader-(.+?)-\d+(?:\.\d+)+$/.exec(id) || /^fabric-loader-(.+)$/.exec(id);
++      } else if (loader === 'quilt') {
++        match = /^quilt-loader-(.+?)-\d+(?:\.\d+)+$/.exec(id) || /^quilt-loader-(.+)$/.exec(id);
++      }
++      if (match) loaderVersion = match[1];
++    }
++    if (!minecraft) {
++      throw new Error('无法确定这个版本的 Minecraft 版本');
++    }
++    return { name, versionId: id, minecraft, loader, loaderVersion };
++  }
++
++  async _versionChain(baseGameDir, versionId) {
++    const chain = [];
++    const seen = new Set();
++    let current = String(versionId || '');
++    while (current && !seen.has(current)) {
++      const dir = path.join(baseGameDir, 'versions', current);
++      if (!(await pathExists(dir))) throw new Error(`找不到游戏版本目录：${current}`);
++      seen.add(current);
++      chain.push(current);
++      const json = await readJson(path.join(dir, `${current}.json`), null);
++      current = json && json.inheritsFrom ? String(json.inheritsFrom) : '';
++    }
++    return chain;
++  }
++
++  /**
++   * 导出完整环境（文件夹）：实例、版本、依赖库、资源、Java 运行时。
++   * 导入时不再调用安装器下载任何文件。
++   */
++  async exportFull(versionId, targetParent, { onProgress = null } = {}) {
++    const progress = (data) => {
++      if (typeof onProgress === 'function') onProgress(data);
++    };
++    const id = String(versionId || '');
++    if (!isSafeVersionId(id)) throw new Error('版本名不合法');
++    const baseGameDir = path.resolve(this.config.get('gameDir'));
++    const gameDir = resolveGameDir(this.config, id);
++    if (!(await pathExists(gameDir))) throw new Error('这个版本的游戏目录不存在');
++    if (!(await pathExists(baseGameDir))) throw new Error('游戏目录不存在');
++    progress({ phase: 'full-export', percent: 2, label: '读取版本信息…' });
++    const info = await this._versionInfo(id, gameDir, baseGameDir);
++    const chain = await this._versionChain(baseGameDir, id);
++    let javaMajor = null;
++    for (const vid of chain) {
++      const vjson = await readJson(path.join(baseGameDir, 'versions', vid, `${vid}.json`), null);
++      if (vjson && vjson.javaVersion && Number(vjson.javaVersion.majorVersion)) {
++        javaMajor = Number(vjson.javaVersion.majorVersion);
++        break;
++      }
++    }
++    const packMeta = await readJson(path.join(gameDir, '.aurora-pack.json'), null);
++    const now = new Date();
++    const stamp = [
++      now.getFullYear(),
++      String(now.getMonth() + 1).padStart(2, '0'),
++      String(now.getDate()).padStart(2, '0'),
++      '-',
++      String(now.getHours()).padStart(2, '0'),
++      String(now.getMinutes()).padStart(2, '0'),
++      String(now.getSeconds()).padStart(2, '0'),
++    ].join('');
++    const baseTarget = path.join(path.resolve(targetParent), `${slugify(info.name || id)}-完整环境-${stamp}`);
++    let targetDir = baseTarget;
++    for (let i = 2; await pathExists(targetDir); i += 1) targetDir = `${baseTarget}-${i}`;
++    const resolvedTarget = path.resolve(targetDir);
++    const resolvedGame = path.resolve(gameDir);
++    const resolvedBase = path.resolve(baseGameDir);
++    const resolvedRuntime = path.resolve(path.join(this.dataRoot, 'data', 'runtime'));
++    if (
++      resolvedTarget.startsWith(resolvedGame + path.sep) ||
++      resolvedTarget.startsWith(resolvedBase + path.sep) ||
++      resolvedTarget.startsWith(resolvedRuntime + path.sep)
++    ) {
++      throw new Error('导出目录不能放在游戏目录或 Java 运行时目录里面');
++    }
++    await ensureDir(targetDir);
++
++    progress({ phase: 'full-export', percent: 6, label: '复制实例文件…' });
++    const instanceOut = path.join(targetDir, 'instance');
++    await ensureDir(instanceOut);
++    for (const entry of await fsp.readdir(gameDir, { withFileTypes: true })) {
++      if (EXPORT_SKIP.has(entry.name)) continue;
++      await fsp.cp(path.join(gameDir, entry.name), path.join(instanceOut, entry.name), {
++        recursive: true,
++        force: true,
++      });
++    }
++
++    progress({ phase: 'full-export', percent: 20, label: '复制游戏版本、依赖库、资源…' });
++    for (const vid of chain) {
++      await fsp.cp(
++        path.join(baseGameDir, 'versions', vid),
++        path.join(targetDir, 'game', 'versions', vid),
++        { recursive: true, force: true }
++      );
++    }
++    for (const name of ['libraries', 'assets']) {
++      const src = path.join(baseGameDir, name);
++      if (await pathExists(src)) {
++        await fsp.cp(src, path.join(targetDir, 'game', name), { recursive: true, force: true });
++      }
++    }
++
++    progress({ phase: 'full-export', percent: 55, label: '复制 Java 运行时…' });
++    const runtimeSrc = path.join(this.dataRoot, 'data', 'runtime');
++    const runtimeDirs = [];
++    if (await pathExists(runtimeSrc)) {
++      for (const entry of await fsp.readdir(runtimeSrc, { withFileTypes: true })) {
++        if (!entry.isDirectory()) continue;
++        runtimeDirs.push(entry.name);
++        await fsp.cp(path.join(runtimeSrc, entry.name), path.join(targetDir, 'runtime', entry.name), {
++          recursive: true,
++          force: true,
++        });
++      }
++    }
++
++    const packOut = path.join(targetDir, 'pack');
++    const instancePack = path.join(gameDir, 'pack');
++    if (await pathExists(instancePack)) {
++      await fsp.cp(instancePack, packOut, { recursive: true, force: true });
++    }
++    if (packMeta && packMeta.sourcePack && fs.existsSync(packMeta.sourcePack)) {
++      const source = path.resolve(packMeta.sourcePack);
++      const destination = path.join(packOut, path.basename(source));
++      if (path.resolve(destination) !== source && !(await pathExists(destination))) {
++        await ensureDir(packOut);
++        await fsp.copyFile(source, destination);
++      }
++    }
++    const packEntries = (await pathExists(packOut)) ? await fsp.readdir(packOut) : [];
++    const javaIncluded = Boolean(javaMajor && runtimeDirs.includes(`jre-${javaMajor}`));
++    if (javaMajor && !javaIncluded) {
++      this.logger.warn(`完整环境导出：未找到 jre-${javaMajor}，导入后可能需要补全 Java`);
++    }
++
++    const dependencies = { minecraft: info.minecraft };
++    if (info.loader === 'fabric' && info.loaderVersion) dependencies['fabric-loader'] = info.loaderVersion;
++    if (info.loader === 'forge' && info.loaderVersion) dependencies.forge = info.loaderVersion;
++    if (info.loader === 'neoforge' && info.loaderVersion) dependencies.neoforge = info.loaderVersion;
++    if (info.loader === 'quilt' && info.loaderVersion) dependencies['quilt-loader'] = info.loaderVersion;
++    const metadata = {
++      format: FULL_FORMAT,
++      name: info.name,
++      versionId: id,
++      minecraft: info.minecraft,
++      loader: info.loader,
++      loaderVersion: info.loaderVersion,
++      dependencies,
++      gameVersions: chain,
++      runtime: runtimeDirs,
++      javaMajor,
++      javaIncluded,
++      platform: process.platform,
++      arch: process.arch,
++      sourcePack: packEntries.length ? 'pack' : '',
++      isolated: Boolean((this.config.get('instanceGameDirs') || {})[id]),
++      exportedAt: new Date().toISOString(),
++      launcher: 'Aurora Launcher 1.0.0',
++    };
++    await fsp.writeFile(path.join(targetDir, 'aurora-full.json'), JSON.stringify(metadata, null, 2), 'utf8');
++    progress({ phase: 'done', percent: 100, label: '完整环境导出完成' });
++    this.logger.info(`导出完整环境：${id} -> ${targetDir}`);
++    return {
++      targetDir,
++      versionId: id,
++      metadata,
++      runtime: runtimeDirs,
++      versions: chain,
++      pack: packEntries.length > 0,
++    };
++  }
++
++  /** 导出完整环境为单个 zip 压缩包（内部结构与 exportFull 相同）。 */
++  async exportFullZip(versionId, targetZip, { onProgress = null } = {}) {
++    const progress = (data) => {
++      if (typeof onProgress === 'function') onProgress(data);
++    };
++    const target = path.resolve(String(targetZip || ''));
++    const partZip = `${target}.part`;
++    await ensureDir(path.dirname(target));
++    let tempParent;
++    try {
++      tempParent = await fsp.mkdtemp(path.join(path.dirname(target), '.aurora-full-export-'));
++    } catch {
++      tempParent = await fsp.mkdtemp(path.join(os.tmpdir(), 'aurora-full-export-'));
++    }
++    try {
++      const exported = await this.exportFull(versionId, tempParent, {
++        onProgress: (p) =>
++          progress({ ...p, percent: Math.min(80, Math.round((Number(p.percent) || 0) * 0.8)) }),
++      });
++      progress({ phase: 'full-export', percent: 85, label: '正在压缩完整整合包…' });
++      await zipDirectory(exported.targetDir, partZip);
++      await fsp.rm(target, { force: true }).catch(() => {});
++      await fsp.rename(partZip, target);
++      progress({ phase: 'done', percent: 100, label: '完整整合包压缩完成' });
++      this.logger.info(`导出完整整合包 zip：${versionId} -> ${target}`);
++      const { targetDir, ...rest } = exported;
++      return { ...rest, targetZip: target };
++    } catch (e) {
++      await fsp.rm(partZip, { force: true }).catch(() => {});
++      throw e;
++    } finally {
++      await rmrf(tempParent).catch(() => {});
++    }
++  }
++
++  /**
++   * 导入完整环境：把版本/libraries/assets/Java 运行时/实例一次性放回当前位置。
++   * 不调用安装器，不下载任何游戏或 Java 文件。
++   */
++  async importFull(sourceDir, { onProgress = null } = {}) {
++    const progress = (data) => {
++      if (typeof onProgress === 'function') onProgress(data);
++    };
++    const resolvedInput = path.resolve(String(sourceDir || ''));
++    let inputStat = null;
++    try {
++      inputStat = await fsp.stat(resolvedInput);
++    } catch {
++      inputStat = null;
++    }
++    if (inputStat && inputStat.isFile()) {
++      return this.importFullZip(resolvedInput, { onProgress });
++    }
++    const source = resolvedInput;
++    const meta = await readJson(path.join(source, 'aurora-full.json'), null);
++    if (!meta || meta.format !== FULL_FORMAT) {
++      throw new Error('不是完整环境导出目录（缺少 aurora-full.json）');
++    }
++    const versionId = String(meta.versionId || '');
++    if (!isSafeVersionId(versionId)) throw new Error('完整环境里的版本名不合法');
++    const gameSrc = path.join(source, 'game');
++    if (!(await pathExists(path.join(gameSrc, 'versions', versionId)))) {
++      throw new Error('完整环境缺少所选版本文件');
++    }
++    for (const name of ['libraries', 'assets']) {
++      if (!(await pathExists(path.join(gameSrc, name)))) {
++        throw new Error(`完整环境缺少 ${name} 目录，不能保证离线启动`);
++      }
++    }
++    const instanceSrc = path.join(source, 'instance');
++    if (!(await pathExists(instanceSrc))) throw new Error('完整环境缺少实例文件');
++    const baseGameDir = path.resolve(this.config.get('gameDir'));
++    await ensureDir(baseGameDir);
++    progress({ phase: 'full-import', percent: 3, label: '读取完整环境…' });
++
++    for (const name of ['versions', 'libraries', 'assets']) {
++      const from = path.join(gameSrc, name);
++      if (!(await pathExists(from))) {
++        if (name === 'versions') throw new Error('完整环境缺少 versions 目录');
++        continue;
++      }
++      progress({
++        phase: 'full-import',
++        percent: { versions: 15, libraries: 30, assets: 45 }[name],
++        label: `恢复 ${name}…`,
++      });
++      await fsp.cp(from, path.join(baseGameDir, name), { recursive: true, force: true });
++    }
++
++    progress({ phase: 'full-import', percent: 55, label: '恢复 Java 运行时…' });
++    const runtimeFrom = path.join(source, 'runtime');
++    const runtimeTo = path.join(this.dataRoot, 'data', 'runtime');
++    const runtimeDirs = [];
++    if (await pathExists(runtimeFrom)) {
++      for (const entry of await fsp.readdir(runtimeFrom, { withFileTypes: true })) {
++        if (!entry.isDirectory()) continue;
++        runtimeDirs.push(entry.name);
++        await fsp.cp(path.join(runtimeFrom, entry.name), path.join(runtimeTo, entry.name), {
++          recursive: true,
++          force: true,
++        });
++      }
++    }
++
++    progress({ phase: 'full-import', percent: 70, label: '恢复实例文件…' });
++    await ensureDir(path.join(this.dataRoot, 'instances'));
++    const name = String(meta.name || versionId);
++    const instanceDir = this.uniqueInstanceDir(name);
++    let sourcePack = '';
++    try {
++      await fsp.cp(instanceSrc, instanceDir, { recursive: true, force: true });
++      const packFrom = path.join(source, 'pack');
++      if (await pathExists(packFrom)) {
++        await fsp.cp(packFrom, path.join(instanceDir, 'pack'), { recursive: true, force: true });
++        const findPack = async (dir) => {
++          let entries;
++          try {
++            entries = await fsp.readdir(dir, { withFileTypes: true });
++          } catch {
++            return '';
++          }
++          for (const entry of entries) {
++            const full = path.join(dir, entry.name);
++            if (
++              entry.isFile() &&
++              (entry.name.toLowerCase().endsWith('.mrpack') || entry.name.toLowerCase().endsWith('.zip'))
++            ) {
++              return full;
++            }
++            if (entry.isDirectory()) {
++              const found = await findPack(full);
++              if (found) return found;
++            }
++          }
++          return '';
++        };
++        sourcePack = await findPack(path.join(instanceDir, 'pack'));
++      }
++
++      const metaFile = path.join(instanceDir, '.aurora-pack.json');
++      const old = await readJson(metaFile, null);
++      const packMeta = {
++        ...(old || {}),
++        name,
++        minecraft: meta.minecraft || (old && old.minecraft) || '',
++        loader: meta.loader || (old && old.loader) || '',
++        loaderVersion: meta.loaderVersion || (old && old.loaderVersion) || '',
++        versionId,
++        importedAt: new Date().toISOString(),
++        importedFromFull: true,
++        sourcePack,
++      };
++      await fsp.writeFile(metaFile, JSON.stringify(packMeta, null, 2), 'utf8');
++    } catch (e) {
++      await rmrf(instanceDir).catch(() => {});
++      throw e;
++    }
++    setInstance(this.config, versionId, instanceDir);
++    progress({ phase: 'done', percent: 100, label: '完整环境导入完成' });
++    this.logger.info(`导入完整环境：${name} -> ${instanceDir}（${versionId}）`);
++    return {
++      name,
++      versionId,
++      instanceDir,
++      minecraft: meta.minecraft || '',
++      loader: meta.loader || '',
++      runtime: runtimeDirs,
++      sourcePack,
++    };
++  }
++
++  /** 导入完整环境 zip 压缩包：解压到临时目录后走 importFull，结束清理临时目录。 */
++  async importFullZip(zipFile, { onProgress = null } = {}) {
++    const progress = (data) => {
++      if (typeof onProgress === 'function') onProgress(data);
++    };
++    const archive = path.resolve(String(zipFile || ''));
++    const tempDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'aurora-full-import-'));
++    try {
++      progress({ phase: 'full-import', percent: 1, label: '正在解压完整整合包…' });
++      await unzipDirectory(archive, tempDir);
++      const root = await findFullRoot(tempDir);
++      if (!root) throw new Error('压缩包里缺少 aurora-full.json，不是完整整合包');
++      const result = await this.importFull(root, {
++        onProgress: (p) =>
++          progress({
++            ...p,
++            percent: Math.min(99, Math.round(2 + (Number(p.percent) || 0) * 0.97)),
++          }),
++      });
++      progress({ phase: 'done', percent: 100, label: '完整整合包导入完成' });
++      return result;
++    } finally {
++      await rmrf(tempDir).catch(() => {});
++    }
++  }
++
++  async install(file, { onProgress = null, localSearchRoots = [] } = {}) {
+     const progress = (data) => {
+       if (typeof onProgress === 'function') onProgress(data);
+     };
+@@ -174,40 +737,94 @@
+     setInstance(this.config, versionId, instanceDir);
+ 
+     try {
+-      // 3) 下载整合包里列出的文件（path 相对实例目录）
++      // 3) 整合包文件：先复用 .mrpack 同目录里已经下好的同名文件（校验 sha1/sha512），
++      //    剩下的缺文件再交给内置下载引擎（aria2 / 分片 + 镜像 + 重试）。
+       const files = meta.files.filter((f) => f && f.path && Array.isArray(f.downloads) && f.downloads[0]);
+-      let done = 0;
+       let failed = 0;
+-      const queue = [...files];
+-      const worker = async () => {
+-        for (;;) {
+-          const item = queue.shift();
+-          if (!item) return;
++      let localReused = 0;
++      let localDone = 0;
++      const remaining = [];
++      if (files.length) {
++        progress({ phase: 'local', percent: 20, label: `检查本机已有文件（${files.length} 个）…` });
++        const localMatches = await findLocalFiles(file, files, { extraRoots: localSearchRoots });
++        for (const item of files) {
+           const rel = normalizeRelPath(item.path);
+           const dest = path.join(instanceDir, ...rel.split('/'));
++          if (!dest.startsWith(path.resolve(instanceDir) + path.sep)) throw new Error('整合包路径越界');
++          const local = localMatches.get(item.path);
++          if (!local) {
++            remaining.push(item);
++            continue;
++          }
+           try {
+             await ensureDir(path.dirname(dest));
+-            await downloadFile(item.downloads[0], dest, {
++            await fsp.copyFile(local, dest);
++            localDone += 1;
++            localReused += 1;
++            const percent = 20 + Math.round((localDone / files.length) * 65);
++            progress({
++              phase: 'files',
++              percent: Math.min(85, percent),
++              label: `复用本地文件 ${localDone}/${files.length}`,
++            });
++          } catch (e) {
++            this.logger.warn(`复用本地文件失败，改为下载：${rel}：${e.message}`);
++            remaining.push(item);
++          }
++        }
++        if (remaining.length) {
++          const configuredSource = this.config.get('downloadSource') || 'auto';
++          const tasks = remaining.map((item) => {
++            const rel = normalizeRelPath(item.path);
++            const dest = path.join(instanceDir, ...rel.split('/'));
++            if (!dest.startsWith(path.resolve(instanceDir) + path.sep)) throw new Error('整合包路径越界');
++            const official = safeHttpUrl(item.downloads[0]);
++            const mirror = modrinthMirrorUrl(official);
++            const useMirror = Boolean(mirror) && configuredSource !== 'official';
++            return {
++              url: useMirror ? mirror : official,
++              alternates: useMirror ? [official] : [],
++              dest,
+               sha1: item.hashes?.sha1 || null,
+               size: Number(item.fileSize) || null,
++              verifyExisting: true,
++              // 上面已经是最终候选地址，不要让 net 再按 Mojang 源映射一次。
+               source: 'official',
+-              verifyExisting: false,
++            };
++          });
++          let aria2 = null;
++          try {
++            aria2 = this.installer?.downloadEngine ? await this.installer.downloadEngine() : null;
++          } catch {
++            aria2 = null;
++          }
++          const concurrency = Math.max(1, Math.min(32, Number(this.config.get('downloadConcurrency')) || 16));
++          const pool = new TaskPool(concurrency, { aria2 });
++          try {
++            await pool.run(tasks, {
++              label: '下载整合包文件',
++              onProgress: (p) => {
++                const current = Math.min(files.length, localReused + (Number(p.done) || 0));
++                const percent = Math.min(85, 20 + Math.round((current / files.length) * 65));
++                progress({
++                  phase: 'files',
++                  percent,
++                  label: `下载整合包文件 ${current}/${files.length}${
++                    localReused ? `（本地复用 ${localReused}）` : ''
++                  }`,
++                });
++              },
+             });
+           } catch (e) {
+-            failed += 1;
+-            this.logger.warn(`下载整合包文件失败：${rel}：${e.message}`);
+-          } finally {
+-            done += 1;
+-            const percent = 20 + Math.round((done / files.length) * 65);
+-            progress({ phase: 'files', percent, label: `下载整合包文件 ${done}/${files.length}` });
++            throw new Error(`有文件下载失败，已回滚：${e.message}`);
+           }
++        } else {
++          progress({
++            phase: 'files',
++            percent: 85,
++            label: `整合包文件全部复用本地文件 ${files.length}/${files.length}`,
++          });
+         }
+-      };
+-      await Promise.all(Array.from({ length: 4 }, () => worker()));
+-
+-      // 有文件没下载成功就不是完整的整合包：回滚，别让用户带着坏实例进游戏
+-      if (failed > 0) {
+-        throw new Error(`有 ${failed}/${files.length} 个文件下载失败，已回滚。检查网络后重试。`);
+       }
+ 
+       // 4) overrides / client-overrides 解压进实例目录
+@@ -238,6 +855,20 @@
+         unpacked += 1;
+       }
+ 
++      // 把原 .mrpack 也留在实例里，之后导出完整环境时能一起带走。
++      let sourcePack = path.resolve(file);
++      try {
++        const packCopyDir = path.join(instanceDir, 'pack');
++        await ensureDir(packCopyDir);
++        const packCopy = path.join(packCopyDir, path.basename(file));
++        if (path.resolve(packCopy) !== path.resolve(file)) {
++          await fsp.copyFile(file, packCopy);
++        }
++        sourcePack = packCopy;
++      } catch (e) {
++        this.logger.warn(`复制原整合包文件失败：${e.message}`);
++      }
++
+       await fsp.writeFile(
+         path.join(instanceDir, '.aurora-pack.json'),
+         JSON.stringify(
+@@ -248,8 +879,10 @@
+             loaderVersion: meta.loaderVersion,
+             versionId,
+             files: files.length,
++            localReused,
+             failed,
+             unpacked,
++            sourcePack,
+             installedAt: new Date().toISOString(),
+           },
+           null,
+@@ -260,7 +893,16 @@
+ 
+       progress({ phase: 'done', percent: 100, label: `整合包 ${meta.name} 导入完成` });
+       this.logger.info(`整合包导入完成：${meta.name} -> ${instanceDir}（${versionId}）`);
+-      return { name: meta.name, versionId, instanceDir, files: files.length, failed, unpacked };
++      return {
++        name: meta.name,
++        versionId,
++        instanceDir,
++        files: files.length,
++        localReused,
++        failed,
++        unpacked,
++        sourcePack,
++      };
+     } catch (e) {
+       // 失败就撤销隔离映射并清掉半成品，避免留下一个坏实例
+       removeInstance(this.config, versionId);
+diff --git a/src/main/util/net.js b/src/main/util/net.js
+--- a/src/main/util/net.js
++++ b/src/main/util/net.js
+@@ -1430,6 +1430,9 @@
+         // aria2 起不来 / 全挂：整批退回内置引擎，并把原因记下来供日志排查
+         this.lastAria2Error = e;
+         pendingTasks = tasks;
++        done = 0;
++        bytes = 0;
++        for (const task of pendingTasks) task._lastReceived = 0;
+       }
+     }
+ 
+@@ -1446,6 +1449,8 @@
+             sha1: task.sha1,
+             size: task.size,
+             source: task.source,
++            alternates: Array.isArray(task.alternates) ? task.alternates : [],
++            verifyExisting: Boolean(task.verifyExisting),
+             signal: task.signal,
+             onProgress: (p) => {
+               const delta = p.received - (task._lastReceived || 0);
+diff --git a/src/main/windows.js b/src/main/windows.js
+--- a/src/main/windows.js
++++ b/src/main/windows.js
+@@ -114,10 +114,9 @@
+       status: { width: 460, height: 620, minWidth: 360, minHeight: 420, title: '系统状态' },
+       logs: { width: 720, height: 560, minWidth: 420, minHeight: 320, title: '软件日志' },
+       app: { width: 520, height: 600, minWidth: 380, minHeight: 400, title: '软件状态' },
+-      // 遥测条与日志流原先钉在主窗口的右栏/底栏里，2026-12-06 用户要求「一个小窗归一个管」，
+-      // 拆成独立窗口：主窗口只留功能区 + 主区，这两块想盯就单独摆到副屏。
+-      tele: { width: 340, height: 620, minWidth: 280, minHeight: 320, title: '遥测' },
+-      trace: { width: 820, height: 340, minWidth: 460, minHeight: 200, title: '日志流' },
++      // 四个监控窗口现在各管一个方向：整机状态 / 启动器进程 / 启动器日志 / 游戏日志。
++      tele: { width: 420, height: 620, minWidth: 360, minHeight: 320, title: '进程遥测' },
++      trace: { width: 820, height: 420, minWidth: 460, minHeight: 220, title: '游戏日志' },
+     };
+     const preset = presets[kind];
+     if (!preset) throw new Error(`未知面板：${kind}`);
+diff --git a/src/preload/index.js b/src/preload/index.js
+--- a/src/preload/index.js
++++ b/src/preload/index.js
+@@ -30,8 +30,9 @@
+ removeInstance: (versionId) => call('instance:remove', versionId),
+ openExternal: (url) => call('app:open-external', url),
+ openFolder: (kind) => call('app:open-folder', kind),
+-showItem: (target) => call('app:show-item', target),
+-openLogFile: () => call('system:open-log-file'),
++  showItem: (target) => call('app:show-item', target),
++  openLogFile: () => call('system:open-log-file'),
++  openGameLogFile: () => call('system:open-game-log-file'),
+ licenses: () => call('app:licenses'),
+ licenseText: (relPath) => call('app:license-text', relPath),
+ onLog: (cb) => on('app:log', cb),
+@@ -95,10 +96,12 @@
+ open: (folder, versionId) => call('saves:open', folder, versionId),
+ },
+ modpacks: {
+-inspect: (file) => call('modpacks:inspect', file),
+-chooseAndImport: () => call('modpacks:choose-and-import'),
+-export: (versionId) => call('modpacks:export', versionId),
+-onProgress: (cb) => on('modpacks:progress', cb),
++  inspect: (file) => call('modpacks:inspect', file),
++  chooseAndImport: () => call('modpacks:choose-and-import'),
++  chooseAndImportFull: () => call('modpacks:choose-and-import-full'),
++  export: (versionId) => call('modpacks:export', versionId),
++  exportFull: (versionId) => call('modpacks:export-full', versionId),
++  onProgress: (cb) => on('modpacks:progress', cb),
+ },
+ importers: {
+ scan: () => call('importers:scan'),
+@@ -189,9 +192,11 @@
+ close: (kind) => call('panel:close', kind),
+ },
+ diagnostics: {
+-stats: () => call('diag:stats'),
+-logs: (lines) => call('diag:logs', lines),
+-app: () => call('diag:app'),
++  stats: () => call('diag:stats'),
++  logs: (lines) => call('diag:logs', lines),
++  gameLog: (lines) => call('diag:gamelog', lines),
++  appMetrics: () => call('diag:appmetrics'),
++  app: () => call('diag:app'),
+ },
+ easytier: {
+ status: () => call('easytier:status'),
+diff --git a/src/renderer/js/deck.js b/src/renderer/js/deck.js
+--- a/src/renderer/js/deck.js
++++ b/src/renderer/js/deck.js
+@@ -5,7 +5,7 @@
+  * 这里只做新界面特有的四件事：
+  *   1）把左边栏重组成可折叠的「功能区」树（分组、编号、当前项高亮）；
+  *   2）顶栏搜索栏：中文 / 全拼 / 空格分词拼音 / 首字母 / 英文，命中后跳页或开独立面板；
+- *   3）遥测 / 日志流各开独立小窗（panel 的 kind=tele / kind=trace）——用户要求「一个小窗归一个管」，
++ *   3）进程遥测 / 游戏日志各开独立小窗（panel 的 kind=tele / kind=trace）——用户要求「一个小窗归一个管」，
+  *      主窗只留功能区 + 主区，2026-12-06 拆的；
+  *   4）背景数据流画布：把真实日志画在窗口背后。
+  */
+@@ -292,7 +292,7 @@
+ 
+ /* ───────────────────────── 独立面板 ───────────────────────── */
+ 
+-const PANEL_LABEL = { status: '系统状态', logs: '软件日志', app: '软件状态', tele: '遥测', trace: '日志流' };
++const PANEL_LABEL = { status: '系统状态', logs: '软件日志', app: '软件状态', tele: '进程遥测', trace: '游戏日志' };
+ 
+ async function openPanel(kind, label) {
+   const name = label || PANEL_LABEL[kind] || kind;
+@@ -340,12 +340,13 @@
+ 
+ function flattenStats(s) {
+   const pct = (v) => `${v == null ? '—' : `${Math.round(v)}%`}`;
++  const netKnown = s.net && typeof s.net.rxBps === 'number' && typeof s.net.txBps === 'number';
+   return {
+     CPU: pct(s.cpuPercent),
+     内存: `${pct(s.memUsedPercent)}（${(s.memTotal / 1073741824).toFixed(1)} GiB 总）`,
+     负载: `${s.load1?.toFixed?.(2) ?? '—'} / ${s.cores} 核`,
+-    磁盘剩余: s.disk ? `${(s.disk.free / 1073741824).toFixed(1)} GiB` : '—',
+-    网络: s.net ? `↓${(s.net.rxBps / 1024).toFixed(0)} KiB/s ↑${(s.net.txBps / 1024).toFixed(0)} KiB/s` : '—',
++    磁盘剩余: s.disk ? `${s.disk.mount ? `${s.disk.mount} ` : ''}${(s.disk.free / 1073741824).toFixed(1)} GiB` : '—',
++    网络: netKnown ? `↓${(s.net.rxBps / 1024).toFixed(0)} KiB/s ↑${(s.net.txBps / 1024).toFixed(0)} KiB/s` : '—',
+     进程: `pid ${s.proc?.pid} · RSS ${(s.proc?.rss / 1048576).toFixed(0)} MiB`,
+     主机: `${s.hostname} · ${s.platform}/${s.arch}`,
+   };
+@@ -369,8 +370,8 @@
+ }
+ 
+ /* ───────────────── 操作记录 + 背景数据流 ─────────────────
+- * 2026-12-06：用户要求「一个小窗归一个管」——原先钉在右栏的遥测条和钉在底栏的
+- * 日志流都已拆成独立窗口（panel 的 kind=tele / kind=trace），主窗不再画这两块。
++ * 2026-12-06：用户要求「一个小窗归一个管」——原先钉在右栏的遥测条和钉在底栏的日志流
++ * 都已拆成独立窗口；现在 tele 管启动器进程，trace 管游戏日志（launcher.log 仍在软件日志）。
+  * 这里只留一条后台数据流给背景画布用，并把操作写进控制台方便排查。
+  */
+ 
+@@ -418,7 +419,7 @@
+ function boot() {
+   buildRail();
+   // 起始的几条「操作状态」，别让面板一开始空着
+-  logOp('界面', 'DECK 外壳已加载：功能区 + 主区（遥测 / 日志流已在独立窗口）');
++  logOp('界面', 'DECK 外壳已加载：功能区 + 主区（进程遥测 / 游戏日志已在独立窗口）');
+   logOp('索引', `${ITEMS.length} 个条目可搜索（中文 / 拼音 / 英文）`);
+   watchBusy();
+   wirePanels();
+diff --git a/src/renderer/js/pages/download.js b/src/renderer/js/pages/download.js
+--- a/src/renderer/js/pages/download.js
++++ b/src/renderer/js/pages/download.js
+@@ -113,8 +113,12 @@
+         <div class="section-head" style="margin-bottom:8px"><div class="section-title">${icon('box')}<h2>整合包</h2></div></div>
+         <p class="hint" style="line-height:1.6;margin:0 0 10px">
+           导入 Modrinth 的 <span class="mono">.mrpack</span>：自动装好对应 Minecraft + 加载器，再把 mods / 配置放进独立实例目录，不污染现有版本。
++          同目录下已经下好的同名 mod/光影会校验后直接复用，不重复下载；也可以导入「完整整合包 zip」，把游戏版本、依赖库、资源、实例和 Java 一起离线恢复。
+         </p>
+-        <button class="btn" data-action="import-modpack">${icon('download')}导入整合包</button>
++        <div style="display:flex;gap:8px;flex-wrap:wrap">
++          <button class="btn" data-action="import-modpack" title="导入 Modrinth .mrpack，同目录下已有的同名文件会校验后复用">${icon('download')}导入整合包（.mrpack）</button>
++          <button class="btn" data-action="import-modpack-full" title="导入完整整合包 .zip：实例、版本、libraries、assets 和 Java 一起恢复，不联网下载">${icon('box')}导入完整整合包（.zip）</button>
++        </div>
+         <div class="hint" id="modpack-progress" style="margin-top:8px"></div>
+       </div>
+     </div>
+@@ -235,15 +239,25 @@
+   offModpackProgress = ctx.api.modpacks?.onProgress?.((p) => {
+     if (modpackProgress) modpackProgress.textContent = `${p.label || '导入中'}${p.percent ? ` · ${Math.round(p.percent)}%` : ''}`;
+   });
+-  root.querySelector('[data-action="import-modpack"]')?.addEventListener('click', async (e) => {
+-    const btn = e.currentTarget;
+-    btn.disabled = true;
++  const modpackButtons = [...root.querySelectorAll('[data-action="import-modpack"],[data-action="import-modpack-full"]')];
++  let modpackBusy = false;
++  const setModpackBusy = (busy) => {
++    modpackBusy = busy;
++    for (const button of modpackButtons) button.disabled = busy;
++  };
++  const runModpackImport = async (btn, importer) => {
++    if (modpackBusy) return;
++    setModpackBusy(true);
+     if (modpackProgress) modpackProgress.textContent = '正在读取整合包…';
+     try {
+-      const res = await ctx.api.modpacks.chooseAndImport();
+-      if (!res) return;
+-      if (modpackProgress) modpackProgress.textContent = `已导入：${res.name}（版本 ${res.versionId}）`;
+-      toast(`整合包「${res.name}」已导入并选中版本 ${res.versionId}`, 'success', 7000);
++      const res = await importer();
++      if (!res) {
++        if (modpackProgress) modpackProgress.textContent = '';
++        return;
++      }
++      const reused = res.localReused ? ` · 本地复用 ${res.localReused} 个文件` : '';
++      if (modpackProgress) modpackProgress.textContent = `已导入：${res.name}（版本 ${res.versionId}${reused}）`;
++      toast(`整合包「${res.name}」已导入并选中版本 ${res.versionId}${reused}`, 'success', 7000);
+       await ctx.api.config.update({ selectedVersionId: res.versionId });
+       ctx.state.instanceGameDirs = null; // 版本页下次进入时重新拉隔离状态
+       await ctx.refreshConfig?.();
+@@ -252,7 +266,13 @@
+       if (modpackProgress) modpackProgress.textContent = '';
+       toast(err.message, 'error', 8000);
+     } finally {
+-      btn.disabled = false;
+-    }
+-  });
++      setModpackBusy(false);
++    }
++  };
++  root.querySelector('[data-action="import-modpack"]')?.addEventListener('click', (e) =>
++    runModpackImport(e.currentTarget, () => ctx.api.modpacks.chooseAndImport())
++  );
++  root.querySelector('[data-action="import-modpack-full"]')?.addEventListener('click', (e) =>
++    runModpackImport(e.currentTarget, () => ctx.api.modpacks.chooseAndImportFull())
++  );
+ }
+diff --git a/src/renderer/js/pages/mods.js b/src/renderer/js/pages/mods.js
+--- a/src/renderer/js/pages/mods.js
++++ b/src/renderer/js/pages/mods.js
+@@ -23,7 +23,8 @@
+       <div><h1>Mod 管理</h1><p>把 .jar 放进 mods 文件夹，或直接从 Modrinth 安装</p></div>
+       <div class="page-head-actions">
+         <button class="btn" data-action="open-folder">${icon('folder')}Mods 文件夹</button>
+-        <button class="btn" data-action="export-modpack">${icon('box')}导出整合包</button>
++        <button class="btn" data-action="export-modpack" title="只导出 mods / config / 资源包 / 光影 / 选项（zip）">${icon('box')}导出 Mods 包</button>
++        <button class="btn" data-action="export-full" title="导出为 .zip 压缩包：实例、版本、libraries、assets 和 Java 运行时">${icon('box')}导出完整整合包（.zip）</button>
+         <button class="btn" data-action="check-updates" ${moddable ? '' : 'disabled'}>${icon('refresh')}检查更新</button>
+         <button class="btn btn-primary" data-action="add">${icon('plus')}添加本地 Mod</button>
+       </div>
+@@ -218,6 +219,21 @@
+       toast(err.message, 'error', 8000);
+     } finally {
+       btn.disabled = false;
++    }
++  });
++  root.querySelector('[data-action="export-full"]')?.addEventListener('click', async (e) => {
++    const btn = e.currentTarget;
++    const old = btn.innerHTML;
++    btn.disabled = true;
++    btn.innerHTML = spinner('导出中');
++    try {
++      const res = await ctx.api.modpacks.exportFull(versionId);
++      if (res) toast(`完整整合包压缩包已导出：${res.targetZip || res.targetDir}`, 'success', 9000);
++    } catch (err) {
++      toast(err.message, 'error', 9000);
++    } finally {
++      btn.disabled = false;
++      btn.innerHTML = old;
+     }
+   });
+ 
+diff --git a/src/renderer/js/panel.js b/src/renderer/js/panel.js
+--- a/src/renderer/js/panel.js
++++ b/src/renderer/js/panel.js
+@@ -13,8 +13,8 @@
+ const kind = params.get('kind') || 'status';
+ const byId = (id) => document.getElementById(id);
+ 
+-const TITLES = { status: '系统状态', logs: '软件日志', app: '软件状态', tele: '遥测', trace: '日志流' };
+-const KINDS = { status: 'TELEMETRY', logs: 'LOG STREAM', app: 'RUNTIME', tele: 'TELEMETRY', trace: 'TRACE' };
++const TITLES = { status: '系统状态', logs: '软件日志', app: '软件状态', tele: '进程遥测', trace: '游戏日志' };
++const KINDS = { status: 'TELEMETRY', logs: 'LOG STREAM', app: 'RUNTIME', tele: 'PROCESSES', trace: 'GAME LOG' };
+ 
+ const main = byId('pnl-main');
+ const statusLine = byId('pnl-status');
+@@ -80,21 +80,22 @@
+   const diskFree = s.disk ? s.disk.free : null;
+   const diskPct = s.disk ? 100 - (s.disk.free / s.disk.total) * 100 : null;
+   const netRate = (s.net?.rxBps || 0) + (s.net?.txBps || 0);
++  const netKnown = s.net && typeof s.net.rxBps === 'number' && typeof s.net.txBps === 'number';
+ 
+   const set = (id, v) => {
+     const el = byId(id);
+     if (el) el.innerHTML = v;
+   };
+   set('s-cpu', `${cpu.toFixed(0)}<small>%</small>`);
+-  set('s-load', `负载 ${(s.load1 ?? 0).toFixed(2)} · ${s.cores} 核`);
++  set('s-load', `负载 ${s.load1 == null ? '—' : Number(s.load1).toFixed(2)} · ${s.cores} 核`);
+   set('s-mem', `${mem.toFixed(0)}<small>%</small>`);
+   set('s-mem-sub', `${fmtBytes(s.memTotal - s.memFree)} / ${fmtBytes(s.memTotal)}`);
+   set('s-disk', diskPct == null ? '—' : `${diskPct.toFixed(0)}<small>%</small>`);
+-  set('s-disk-sub', diskFree == null ? '未取到' : `剩余 ${fmtBytes(diskFree)}`);
+-  set('s-net', `${fmtBytes(netRate)}<small>/s</small>`);
++  set('s-disk-sub', diskFree == null ? '未取到' : `${s.disk?.mount ? `${esc(s.disk.mount)} · ` : ''}剩余 ${fmtBytes(diskFree)}`);
++  set('s-net', netKnown ? `${fmtBytes(netRate)}<small>/s</small>` : '—');
+   set(
+     's-net-sub',
+-    s.net ? `↓ ${fmtBytes(s.net.rxBps)}/s · ↑ ${fmtBytes(s.net.txBps)}/s` : '未取到（需要 /proc/net/dev）'
++    netKnown ? `↓ ${fmtBytes(s.net.rxBps)}/s · ↑ ${fmtBytes(s.net.txBps)}/s` : '未取到（当前系统不支持）'
+   );
+ 
+   const rows = byId('s-rows');
+@@ -102,7 +103,7 @@
+     rows.innerHTML = [
+       ['主机', `${s.hostname || '—'} · ${s.platform}/${s.arch}`],
+       ['处理器', s.model || '—'],
+-      ['进程', s.proc ? `pid ${s.proc.pid} · RSS ${fmtBytes(s.proc.rss)} · 堆 ${fmtBytes(s.proc.heapUsed)}` : '—'],
++      ['进程', s.proc ? `pid ${s.proc.pid}${typeof s.proc.cpuPercent === 'number' ? ` · CPU ${s.proc.cpuPercent.toFixed(1)}%` : ''} · RSS ${fmtBytes(s.proc.rss)} · 堆 ${fmtBytes(s.proc.heapUsed)}` : '—'],
+       ['启动器已运行', s.proc ? fmtDuration(s.proc.uptimeSec) : '—'],
+       ['系统已运行', fmtDuration(s.osUptimeSec)],
+       ['采样时刻', new Date(s.at).toLocaleTimeString('zh-CN', { hour12: false })],
+@@ -173,13 +174,20 @@
+   });
+ }
+ 
++function logTimeText(t) {
++  if (!t) return '';
++  const d = new Date(t);
++  if (!Number.isNaN(d.getTime())) return d.toLocaleTimeString('zh-CN', { hour12: false });
++  return String(t);
++}
++
+ function paintLogs() {
+   const view = byId('log-view');
+   if (!view) return;
+   const rows = lastLines.filter((l) => logLevel === 'all' || (l.level || 'info') === logLevel);
+   view.innerHTML = rows
+     .map((l) => {
+-      const time = l.time ? new Date(l.time).toLocaleTimeString('zh-CN', { hour12: false }) : '';
++      const time = logTimeText(l.time);
+       return `<div class="log-line ${esc(l.level || 'info')}"><span class="t">${esc(time)}</span><span class="lv">${esc(
+         (l.level || 'info').toUpperCase()
+       )}</span><span class="m">${esc(l.text || '')}</span></div>`;
+@@ -202,90 +210,135 @@
+   }
+ }
+ 
+-/* ───────────── 遥测（独立窗口） ─────────────
+- * 从主窗口右栏搬出来的：原来遥测条钉在 DECK 主窗右侧，用户要求「一个小窗归一个管」。
+- * 数据源不变，还是 api.diagnostics.stats()。
++/* ───────────── 进程遥测（独立窗口） ─────────────
++ * 只管启动器自己的 Electron 进程和游戏运行状态；整机 CPU / 内存 / 磁盘 / 网络在「系统状态」。
++ * 数据源：app.getAppMetrics() + launch:status + diagnostics.stats()（只取整机内存作占比分母）。
+  */
+ 
+ function renderTeleShell() {
+   main.innerHTML = `
+     <div class="telx-spark"><canvas id="telx-canvas"></canvas>
+-      <div class="telx-spark-meta"><span id="telx-cpu-line">CPU —</span><span id="telx-mem-line">MEM —</span></div>
++      <div class="telx-spark-meta"><span id="telx-cpu-line">启动器 CPU —</span><span id="telx-mem-line">内存 —</span></div>
+     </div>
+     <div class="telx-bars">
+-      ${['cpu', 'mem', 'disk', 'net']
++      ${['cpu', 'mem', 'state']
+         .map(
+           (k) => `<div class="telx-bar">
+-            <div class="telx-bar-top"><span>${k.toUpperCase()}</span><b id="telx-${k}-val">—</b></div>
++            <div class="telx-bar-top"><span>${k === 'cpu' ? '启动器 CPU' : k === 'mem' ? '启动器内存' : '游戏进程'}</span><b id="telx-${k}-val">—</b></div>
+             <div class="telx-track"><i id="telx-${k}"></i></div>
+           </div>`
+         )
+         .join('')}
+     </div>
+-    <div class="telx-facts">
+-      <div><span>主机</span><b id="telx-host">—</b></div>
+-      <div><span>核心</span><b id="telx-cores">—</b></div>
+-      <div><span>进程</span><b id="telx-proc">—</b></div>
+-      <div><span>启动器运行</span><b id="telx-uptime">—</b></div>
+-      <div><span>系统运行</span><b id="telx-os">—</b></div>
+-    </div>`;
++    <div class="telx-facts" id="telx-game"></div>
++    <div class="telx-facts" id="telx-procs" style="margin-top:8px"></div>`;
+   spark = new Sparkline(byId('telx-canvas'), { capacity: 80 });
+ }
+ 
+-function paintTele(s) {
+-  if (!s) return;
+-  const cpu = s.cpuPercent ?? s.loadPercent ?? 0;
+-  const mem = s.memUsedPercent ?? 0;
+-  const diskUsage = s.disk ? 100 - (s.disk.free / s.disk.total) * 100 : 0;
+-  const netRate = (s.net?.rxBps || 0) + (s.net?.txBps || 0);
+-
++const PROC_TYPE = {
++  Browser: '主进程',
++  Tab: '渲染进程',
++  GPU: 'GPU 进程',
++  Utility: '工具进程',
++  Zygote: '辅助进程',
++};
++
++function paintTele(data) {
++  if (!data) return;
++  const metrics = Array.isArray(data.metrics) ? data.metrics : [];
++  const game = data.game || {};
++  const stats = data.stats || {};
++  const totalCpu = metrics.reduce((sum, p) => sum + (Number(p.cpu?.percentCPUUsage) || 0), 0);
++  const totalMem = metrics.reduce((sum, p) => sum + (Number(p.memory?.workingSetSize) || 0), 0) * 1024;
++  const memShare = stats.memTotal > 0 ? (totalMem / stats.memTotal) * 100 : 0;
++  const gameRunning = Boolean(game.running);
+   const bar = (id, pct, text) => {
+     const el = byId(`telx-${id}`);
+     const val = byId(`telx-${id}-val`);
+     if (el) el.style.width = `${Math.max(0, Math.min(100, pct || 0))}%`;
+     if (val) val.textContent = text;
+   };
+-  bar('cpu', cpu, `${cpu.toFixed(0)}%`);
+-  bar('mem', mem, `${mem.toFixed(0)}%`);
+-  bar('disk', diskUsage, s.disk ? `剩 ${fmtBytes(s.disk.free)}` : '—');
+-  bar('net', Math.min(100, (netRate / (8 * 1024 * 1024)) * 100), s.net ? `${fmtBytes(netRate)}/s` : '—');
++  bar('cpu', totalCpu, `${totalCpu.toFixed(1)}%`);
++  bar('mem', memShare, `${fmtBytes(totalMem)} · ${memShare.toFixed(1)}%`);
++  bar('state', gameRunning ? 100 : 0, gameRunning ? '运行中' : '未运行');
+ 
+   // 注意：进度条的填充元素也叫 telx-cpu / telx-mem，这里的文字行必须用 -line 后缀，
+   // 否则 getElementById 会抓到重复 id 里的第一个（曾把宽度写成 0% 导致进度条不涨）。
+   const cpuLine = byId('telx-cpu-line');
+-  if (cpuLine) cpuLine.textContent = `CPU ${cpu.toFixed(0)}% · 负载 ${(s.load1 ?? 0).toFixed(2)}`;
++  if (cpuLine) cpuLine.textContent = `启动器 CPU ${totalCpu.toFixed(1)}%`;
+   const memLine = byId('telx-mem-line');
+-  if (memLine) memLine.textContent = `MEM ${mem.toFixed(0)}% · ${fmtBytes((s.memTotal || 0) - (s.memFree || 0))}`;
+-
+-  const set = (id, text) => {
++  if (memLine) memLine.textContent = `内存 ${fmtBytes(totalMem)} · ${memShare.toFixed(1)}%`;
++
++  const setHtml = (id, html) => {
+     const el = byId(id);
+-    if (el) el.textContent = text;
++    if (el) el.innerHTML = html;
+   };
+-  set('telx-host', s.hostname || '—');
+-  set('telx-cores', `${s.cores ?? '—'} 核`);
+-  set('telx-proc', s.proc ? `pid ${s.proc.pid} · ${fmtBytes(s.proc.rss)}` : '—');
+-  set('telx-uptime', s.proc ? fmtDuration(s.proc.uptimeSec) : '—');
+-  set('telx-os', fmtDuration(s.osUptimeSec));
+-  spark?.push(cpu, mem);
+-  setStatus(`采样 ${new Date(s.at || Date.now()).toLocaleTimeString('zh-CN', { hour12: false })} · 每 1.2 秒`);
++  const row = ([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`;
++  setHtml(
++    'telx-game',
++    [
++      ['游戏', gameRunning ? `运行中 · ${game.versionId || '—'}` : '未运行'],
++      ['游戏 PID', game.pid ? String(game.pid) : '—'],
++      ['已运行', gameRunning && game.startedAt ? fmtDuration(Math.floor((Date.now() - game.startedAt) / 1000)) : '—'],
++      ['启动器进程', `${metrics.length} 个`],
++    ]
++      .map(row)
++      .join('')
++  );
++  const order = { Browser: 0, Tab: 1, GPU: 2, Utility: 3 };
++  const procs = [...metrics].sort((a, b) => {
++    const d = (order[a.type] ?? 9) - (order[b.type] ?? 9);
++    return d || (Number(b.cpu?.percentCPUUsage) || 0) - (Number(a.cpu?.percentCPUUsage) || 0);
++  });
++  setHtml(
++    'telx-procs',
++    procs.length
++      ? procs
++          .map((p) => {
++            const type = PROC_TYPE[p.type] || p.type || '进程';
++            const name = p.name || p.serviceName ? ` · ${p.name || p.serviceName}` : '';
++            return row([
++              `${type}${name} · pid ${p.pid}`,
++              `CPU ${(Number(p.cpu?.percentCPUUsage) || 0).toFixed(1)}% · ${fmtBytes((Number(p.memory?.workingSetSize) || 0) * 1024)}`,
++            ]);
++          })
++          .join('')
++      : row(['启动器进程', '未取到'])
++  );
++  spark?.push(totalCpu, memShare);
++  setStatus(`启动器 ${metrics.length} 个进程 · 每 1.2 秒刷新`);
++}
++
++async function readTelemetry() {
++  const [metrics, game, stats] = await Promise.allSettled([
++    api?.diagnostics?.appMetrics?.(),
++    api?.launch?.status?.(),
++    api?.diagnostics?.stats?.(),
++  ]);
++  return {
++    metrics: metrics.status === 'fulfilled' ? metrics.value || [] : [],
++    game: game.status === 'fulfilled' ? game.value || null : null,
++    stats: stats.status === 'fulfilled' ? stats.value || null : null,
++  };
+ }
+ 
+ async function tickTele() {
+-  let s = null;
++  let data = null;
+   try {
+-    s = await api?.diagnostics?.stats?.();
++    data = await readTelemetry();
+   } catch {
+-    s = null;
+-  }
+-  paintTele(s || demoStatus());
+-}
+-
+-/* ───────────── 日志流（独立窗口） ─────────────
+- * 从主窗口底栏 TRACE 搬出来的：只显示最近若干行，自动跟随最新，不抢焦点。
++    data = null;
++  }
++  paintTele(data || {});
++}
++
++/* ───────────── 游戏日志（独立窗口） ─────────────
++ * 显示最近一次 Minecraft 运行的输出（实例 logs 下的 aurora-*.log / latest.log）。
++ * 启动器自己的 launcher.log 在「软件日志」。
+  */
+ 
+ const traceLines = [];
+-const TRACE_LIMIT = 200;
++const TRACE_LIMIT = 300;
+ 
+ function renderTraceShell() {
+   main.innerHTML = `
+@@ -309,9 +362,16 @@
+ function paintTrace() {
+   const view = byId('trx-view');
+   if (!view) return;
++  if (!traceLines.length) {
++    const count = byId('trx-count');
++    if (count) count.textContent = '0 行';
++    view.innerHTML =
++      '<div class="log-line raw"><span class="m">还没有游戏日志。启动一次游戏后，这里会实时显示最近输出。</span></div>';
++    return;
++  }
+   view.innerHTML = traceLines
+     .map((l) => {
+-      const time = l.time ? new Date(l.time).toLocaleTimeString('zh-CN', { hour12: false }) : '';
++      const time = logTimeText(l.time);
+       return `<div class="log-line ${esc(l.level || 'info')}"><span class="t">${esc(time)}</span><span class="lv">${esc(
+         (l.level || 'info').toUpperCase()
+       )}</span><span class="m">${esc(l.text || '')}</span></div>`;
+@@ -324,11 +384,15 @@
+ 
+ async function tickTrace() {
+   try {
+-    const data = await api?.diagnostics?.logs?.(TRACE_LIMIT);
++    const data = await api?.diagnostics?.gameLog?.(TRACE_LIMIT);
+     traceLines.length = 0;
+     (data?.lines || []).forEach((l) => traceLines.push(l));
+     paintTrace();
+-    setStatus(`${data?.file || 'launcher.log'} · ${fmtBytes(data?.size || 0)} · 1.5 秒刷新`);
++    if (data?.error) {
++      setStatus(data.error);
++    } else {
++      setStatus(`${data?.file || '游戏日志'} · ${fmtBytes(data?.size || 0)} · 1.5 秒刷新`);
++    }
+     if (metaLine) metaLine.textContent = data?.mtime ? new Date(data.mtime).toLocaleString('zh-CN') : '';
+   } catch (e) {
+     setStatus(`读日志失败：${e.message}`);
+@@ -437,8 +501,8 @@
+       extraBtn.classList.add('wide');
+       extraBtn.textContent = '复制快照';
+       extraBtn.addEventListener('click', async () => {
+-        const s = await api?.diagnostics?.stats?.();
+-        await api?.system?.copyText?.(JSON.stringify(s || demoStatus(), null, 2));
++        const data = await readTelemetry();
++        await api?.system?.copyText?.(JSON.stringify(data, null, 2));
+         setStatus('快照已复制到剪贴板');
+       });
+     }
+@@ -450,7 +514,13 @@
+       extraBtn.hidden = false;
+       extraBtn.classList.add('wide');
+       extraBtn.textContent = '打开日志文件';
+-      extraBtn.addEventListener('click', () => api?.app?.openLogFile?.());
++      extraBtn.addEventListener('click', async () => {
++        try {
++          await api?.app?.openGameLogFile?.();
++        } catch (e) {
++          setStatus(e.message || '还没有游戏日志');
++        }
++      });
+     }
+     renderTraceShell();
+     tickTrace();
+diff --git a/src/renderer/js/ui/registry.js b/src/renderer/js/ui/registry.js
+--- a/src/renderer/js/ui/registry.js
++++ b/src/renderer/js/ui/registry.js
+@@ -133,7 +133,7 @@
+     en: 'System status',
+     panel: 'status',
+     icon: 'cpu',
+-    desc: 'CPU / 内存 / 磁盘 / 网络吞吐，独立面板窗口',
++    desc: '整机 CPU / 内存 / 磁盘 / 网络吞吐，独立面板窗口',
+     keywords: ['系统', '状态', '性能', 'cpu', 'memory', 'disk', 'telemetry', 'status'],
+   },
+   {
+@@ -143,28 +143,28 @@
+     en: 'Logs',
+     panel: 'logs',
+     icon: 'clock',
+-    desc: '启动器运行日志实时流，独立面板窗口',
++    desc: '启动器自身运行日志（launcher.log），支持级别过滤',
+     keywords: ['日志', 'log', 'launcher.log', '排错', 'trace'],
+   },
+   {
+     id: 'panel-tele',
+     group: 'system',
+-    label: '遥测',
+-    en: 'Telemetry',
++    label: '进程遥测',
++    en: 'Processes',
+     panel: 'tele',
+-    icon: 'cpu',
+-    desc: 'CPU / 内存 / 磁盘 / 吞吐竖条，独立小窗（可拖到副屏）',
+-    keywords: ['遥测', 'telemetry', '监控', 'cpu', 'mem', '磁盘', '网络', '独立窗口'],
++    icon: 'layers',
++    desc: '启动器主进程 / 渲染 / GPU / 工具进程占用，以及游戏运行状态',
++    keywords: ['进程', '遥测', 'process', 'electron', 'cpu', 'mem', '游戏', '独立窗口'],
+   },
+   {
+     id: 'panel-trace',
+     group: 'system',
+-    label: '日志流',
+-    en: 'Trace',
++    label: '游戏日志',
++    en: 'Game log',
+     panel: 'trace',
+     icon: 'zap',
+-    desc: '最近日志实时滚动，独立小窗（自动跟随最新）',
+-    keywords: ['日志流', 'trace', '滚动', 'tail', '实时', '独立窗口'],
++    desc: '最近一次 Minecraft 运行的输出日志，实时跟随（实例 logs）',
++    keywords: ['游戏日志', 'game log', 'minecraft', 'latest.log', 'aurora', '实时', '日志', '独立窗口'],
+   },
+   {
+     id: 'panel-app',
+diff --git a/test/core.test.js b/test/core.test.js
+--- a/test/core.test.js
++++ b/test/core.test.js
+@@ -127,6 +127,24 @@
+   );
+ });
+ 
++test('FML/Forge 启动时不再把继承的原版客户端 jar 加进 classpath', () => {
++  const resolved = {
++    id: '1.20.1-forge-47.4.13',
++    clientJarId: '1.20.1',
++    jar: path.join('D:', 'game', 'versions', '1.20.1', '1.20.1.jar'),
++    libraries: [
++      { name: 'net.minecraftforge:fmlloader:1.20.1-47.4.13', downloads: { artifact: { path: 'net/minecraftforge/fmlloader/1.20.1-47.4.13/fmlloader-1.20.1-47.4.13.jar' } } },
++      { name: 'net.minecraft:client:1.20.1:srg', downloads: { artifact: { path: 'net/minecraft/client/1.20.1/client-1.20.1-srg.jar' } } },
++    ],
++    arguments: { jvm: ['-DignoreList=bootstraplauncher,forge-', '-DlibraryDirectory=${library_directory}'] },
++  };
++  const libs = path.join(os.tmpdir(), 'aurora-forge-libs');
++  const cp = buildClasspath(resolved, libs).split(path.delimiter);
++  assert.ok(cp.some((p) => p.endsWith('fmlloader-1.20.1-47.4.13.jar')));
++  assert.ok(cp.some((p) => p.endsWith('client-1.20.1-srg.jar')));
++  assert.equal(cp.some((p) => p.endsWith('1.20.1.jar')), false);
++});
++
+ test('servers.dat roundtrip', () => {
+   const buf = writeServersDat([{ name: '测试', ip: '127.0.0.1:25565' }]);
+   const list = readServersDat(buf);
+diff --git a/test/diagnostics.test.js b/test/diagnostics.test.js
+--- a/test/diagnostics.test.js
++++ b/test/diagnostics.test.js
+@@ -24,7 +24,34 @@
+   assert.ok(Number.isFinite(s.cpuPercent));
+   assert.ok(s.proc && s.proc.pid > 0);
+   assert.ok(s.disk === null || (s.disk.total > 0 && s.disk.free >= 0));
+-  assert.ok(s.net === null || typeof s.net.rxBps === 'number');
++  // Linux 走 /proc/net/dev，Windows 走 netstat -e；取不到时返回 null/空值，面板显示「—」。
++  assert.ok(s.net === null || (s.net && (s.net.rxBps === null || typeof s.net.rxBps === 'number')));
++});
++
++test('解析 netstat -e 的收发字节（英文 / 中文输出）', () => {
++  const en = [
++    'Interface Statistics',
++    '',
++    '                           Received            Sent',
++    '',
++    'Bytes                     933345882      3808179800',
++    'Unicast packets             5631306         1700054',
++    'Non-unicast packets          482950          283804',
++  ].join('\r\n');
++  assert.deepStrictEqual(diagnostics.parseNetstatBytes(en), {
++    rx: 933345882,
++    tx: 3808179800,
++  });
++  const zh = [
++    '接口统计',
++    '',
++    '                           接收            发送',
++    '',
++    '字节                     123456          654321',
++    '单播数据包                  100              20',
++  ].join('\r\n');
++  assert.deepStrictEqual(diagnostics.parseNetstatBytes(zh), { rx: 123456, tx: 654321 });
++  assert.equal(diagnostics.parseNetstatBytes('nothing useful'), null);
+ });
+ 
+ test('tailLog 只取最后 N 行且能解析级别', () => {
+@@ -48,6 +75,33 @@
+   assert.ok(tail.error);
+ });
+ 
++test('tailLog 能解析游戏日志的 [时间] [线程/级别] 格式', () => {
++  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-gamelog-'));
++  const file = path.join(dir, 'aurora.log');
++  fs.writeFileSync(
++    file,
++    [
++      '# Aurora Launcher launch log',
++      '[22:27:06] [main/INFO] [mixin/]: SpongePowered MIXIN ready',
++      '[22:27:29] [main/WARN] [ne.mi.fm.lo.mo.ModFileParser/LOADING]: missing mods.toml',
++      '[22:27:38] [Render thread/ERROR] [minecraft/Minecraft]: boom',
++      'at some.Stack.trace(Some.java:1)',
++    ].join('\r\n'),
++    'utf8'
++  );
++  try {
++    const tail = diagnostics.tailLog(10, file);
++    assert.strictEqual(tail.lines.length, 5);
++    assert.strictEqual(tail.lines[1].level, 'info');
++    assert.strictEqual(tail.lines[1].time, '22:27:06');
++    assert.strictEqual(tail.lines[2].level, 'warn');
++    assert.strictEqual(tail.lines[3].level, 'error');
++    assert.strictEqual(tail.lines[4].level, 'raw');
++  } finally {
++    fs.rmSync(dir, { recursive: true, force: true });
++  }
++});
++
+ test('tcpProbe 对监听端口报通、对关闭端口报不通', async () => {
+   const server = net.createServer((socket) => socket.end());
+   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+diff --git a/test/download-source-propagation.test.js b/test/download-source-propagation.test.js
+--- a/test/download-source-propagation.test.js
++++ b/test/download-source-propagation.test.js
+@@ -47,7 +47,8 @@
+   }
+ });
+ 
+-test('aria2 input-file 支持按顺序尝试多个镜像 URI', () => {
++test('aria2 input-file 的多镜像 URI 必须写在同一行并用 TAB 分隔', () => {
++  const sha1 = 'a'.repeat(40);
+   const file = buildInputFile([
+     {
+       url: 'https://libraries.minecraft.net/a/b.jar',
+@@ -57,12 +58,39 @@
+         'https://libraries.minecraft.net/a/b.jar',
+       ],
+       dest: path.join(os.tmpdir(), 'a', 'b.jar'),
+-      sha1: 'ABC123',
++      sha1,
+     },
+   ]);
+   const lines = file.split(/\r?\n/);
+-  assert.ok(lines.includes('https://mirrors.ustc.edu.cn/bmclapi/a/b.jar'));
+-  assert.ok(lines.includes('https://mirrors.hit.edu.cn/bmclapi/a/b.jar'));
+-  assert.ok(lines.includes('https://libraries.minecraft.net/a/b.jar'));
+-  assert.ok(file.includes('checksum=sha-1=abc123'));
++  const uriLines = lines.filter((line) => line.startsWith('https://'));
++  assert.equal(uriLines.length, 1, '一个任务只能有一行 URI，否则 aria2 会当成多个下载任务');
++  assert.equal(
++    uriLines[0],
++    [
++      'https://mirrors.ustc.edu.cn/bmclapi/a/b.jar',
++      'https://mirrors.hit.edu.cn/bmclapi/a/b.jar',
++      'https://libraries.minecraft.net/a/b.jar',
++    ].join('\t')
++  );
++  assert.ok(file.includes(`checksum=sha-1=${sha1}`));
+ });
++
++test('aria2 input-file 会过滤带换行的 URL，并拒绝带控制字符的目标路径', () => {
++  const file = buildInputFile([
++    {
++      url: 'https://example.com/a.jar\n  dir=C:/evil',
++      dest: path.join(os.tmpdir(), 'a', 'b.jar'),
++    },
++  ]);
++  assert.ok(!file.includes('dir=C:/evil'));
++  assert.throws(
++    () =>
++      buildInputFile([
++        {
++          url: 'https://example.com/a.jar',
++          dest: path.join(os.tmpdir(), 'a\n  out=evil', 'b.jar'),
++        },
++      ]),
++    /控制字符/
++  );
++});
+diff --git a/test/download-sources.test.js b/test/download-sources.test.js
+--- a/test/download-sources.test.js
++++ b/test/download-sources.test.js
+@@ -334,3 +334,39 @@
+     server.close();
+   }
+ });
++
++test('TaskPool 把 alternates 传给下载引擎：主地址失败后使用备用地址', async () => {
++  const data = crypto.randomBytes(128 * 1024);
++  const sha1 = crypto.createHash('sha1').update(data).digest('hex');
++  const server = http.createServer((req, res) => {
++    if (req.url === '/bad') {
++      res.writeHead(404, { 'Content-Type': 'text/plain' });
++      res.end('not found');
++      return;
++    }
++    res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': data.length });
++    res.end(data);
++  });
++  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
++  const { port } = server.address();
++  const base = `http://127.0.0.1:${port}`;
++  const dest = path.join(os.tmpdir(), `aurora-alt-${process.pid}-${Date.now()}.bin`);
++  try {
++    const pool = new net.TaskPool(2);
++    const result = await pool.run([
++      {
++        url: `${base}/bad`,
++        alternates: [`${base}/good`],
++        dest,
++        size: data.length,
++        sha1,
++        source: 'official',
++      },
++    ]);
++    assert.equal(result.done, 1);
++    assert.ok(fs.readFileSync(dest).equals(data));
++  } finally {
++    fs.rmSync(dest, { force: true });
++    server.close();
++  }
++});
+diff --git a/test/easytier.test.js b/test/easytier.test.js
+--- a/test/easytier.test.js
++++ b/test/easytier.test.js
+@@ -51,7 +51,7 @@
+ test('二进制不在时状态是「未安装」而不是抛异常', async () => {
+   const status = await easytier.status();
+   assert.strictEqual(typeof status.available, 'boolean');
+-  assert.ok(status.installHint.includes('tools/easytier'));
++  assert.ok(status.installHint.includes(path.join('tools', 'easytier')));
+   assert.strictEqual(status.running, false);
+ });
+ 
+diff --git a/test/modpacks.test.js b/test/modpacks.test.js
+--- a/test/modpacks.test.js
++++ b/test/modpacks.test.js
+@@ -5,8 +5,10 @@
+ const os = require('os');
+ const fs = require('fs');
+ const path = require('path');
++const crypto = require('crypto');
+ const AdmZip = require('adm-zip');
+ const { parseIndex, normalizeRelPath, ModpackManager } = require('../src/main/launcher/modpacks');
++const { zipDirectory, validateArchiveEntry } = require('../src/main/launcher/archive');
+ 
+ const base = {
+   formatVersion: 1,
+@@ -47,6 +49,30 @@
+   assert.throws(() => parseIndex(JSON.stringify({ formatVersion: 1, dependencies: {} })), /Minecraft 版本/);
+ });
+ 
++test('zip 解压路径校验拒绝穿越、绝对路径和控制字符', () => {
++  assert.doesNotThrow(() => validateArchiveEntry('./instance/mods/a.jar'));
++  assert.doesNotThrow(() => validateArchiveEntry('game/versions/1.20.1/1.20.1.json'));
++  assert.throws(() => validateArchiveEntry('../evil.txt'), /非法路径/);
++  assert.throws(() => validateArchiveEntry('/etc/passwd'), /非法路径/);
++  assert.throws(() => validateArchiveEntry('C:/windows/evil'), /非法路径/);
++  assert.throws(() => validateArchiveEntry('a/b\nc'), /非法路径/);
++});
++
++test('zip 导出在扩展名大写时仍是真正的 zip 文件头', async () => {
++  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-zip-upper-'));
++  try {
++    const src = path.join(root, 'src');
++    fs.mkdirSync(src, { recursive: true });
++    fs.writeFileSync(path.join(src, 'a.txt'), 'hello');
++    const out = path.join(root, 'PACK.ZIP');
++    await zipDirectory(src, out);
++    const header = fs.readFileSync(out).subarray(0, 4).toString('hex');
++    assert.equal(header, '504b0304');
++  } finally {
++    fs.rmSync(root, { recursive: true, force: true });
++  }
++});
++
+ test('整合包内路径校验拒绝穿越/绝对路径', () => {
+   assert.equal(normalizeRelPath('mods/a.jar'), 'mods/a.jar');
+   assert.equal(normalizeRelPath('config\\x.toml'), 'config/x.toml');
+@@ -54,6 +80,9 @@
+   assert.throws(() => normalizeRelPath('/etc/passwd'), /非法路径/);
+   assert.throws(() => normalizeRelPath('C:/windows'), /非法路径/);
+   assert.throws(() => normalizeRelPath(''), /非法路径/);
++  assert.throws(() => normalizeRelPath('mods/x\n  dir=C:/evil'), /非法路径/);
++  assert.throws(() => normalizeRelPath('mods/CON'), /非法路径/);
++  assert.throws(() => normalizeRelPath('mods/bad?.jar'), /非法路径/);
+ });
+ 
+ test('导出实例：把隔离目录里的 mods/config/选项打进 zip', async () => {
+@@ -123,3 +152,218 @@
+   await assert.rejects(manager.inspect(notPack), /modrinth.index.json/);
+   fs.rmSync(root, { recursive: true, force: true });
+ });
++
++function fakeConfig(data) {
++  return {
++    get(key) {
++      return key ? data[key] : data;
++    },
++    update(fn) {
++      fn(data);
++      return data;
++    },
++  };
++}
++
++test('mrpack 导入会复用同目录下校验通过的本地文件，不联网下载', async () => {
++  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-mrpack-local-'));
++  try {
++    const packDir = path.join(root, 'packs');
++    fs.mkdirSync(packDir, { recursive: true });
++    const content = Buffer.from('local mod content');
++    const sha1 = crypto.createHash('sha1').update(content).digest('hex');
++    const sha512 = crypto.createHash('sha512').update(content).digest('hex');
++    const index = {
++      formatVersion: 1,
++      name: 'Local Reuse',
++      dependencies: { minecraft: '1.20.1' },
++      files: [
++        {
++          path: 'mods/a.jar',
++          hashes: { sha1, sha512 },
++          downloads: ['https://example.invalid/a.jar'],
++          fileSize: content.length,
++        },
++      ],
++    };
++    const packFile = path.join(packDir, 'pack.mrpack');
++    const zip = new AdmZip();
++    zip.addFile('modrinth.index.json', Buffer.from(JSON.stringify(index), 'utf8'));
++    zip.addFile('overrides/config/x.toml', Buffer.from('a=1', 'utf8'));
++    zip.writeZip(packFile);
++    fs.mkdirSync(path.join(packDir, 'local', 'mods'), { recursive: true });
++    fs.writeFileSync(path.join(packDir, 'local', 'mods', 'a.jar'), content);
++
++    const data = {
++      gameDir: path.join(root, 'game'),
++      instanceGameDirs: {},
++      downloadSource: 'auto',
++      downloadConcurrency: 4,
++    };
++    const manager = new ModpackManager({
++      config: fakeConfig(data),
++      logger: { info() {}, warn() {} },
++      shell: {},
++      installer: { installVanilla: async () => 'v1' },
++      dataRoot: root,
++    });
++    const result = await manager.install(packFile);
++    assert.equal(result.localReused, 1);
++    assert.equal(fs.readFileSync(path.join(result.instanceDir, 'mods', 'a.jar'), 'utf8'), 'local mod content');
++    assert.equal(fs.readFileSync(path.join(result.instanceDir, 'config', 'x.toml'), 'utf8'), 'a=1');
++    const meta = JSON.parse(fs.readFileSync(path.join(result.instanceDir, '.aurora-pack.json'), 'utf8'));
++    assert.equal(meta.localReused, 1);
++    assert.equal(meta.sourcePack, path.join(result.instanceDir, 'pack', 'pack.mrpack'));
++    assert.ok(fs.existsSync(meta.sourcePack));
++  } finally {
++    fs.rmSync(root, { recursive: true, force: true });
++  }
++});
++
++test('完整环境导出/导入包含实例、版本、依赖库、资源、Java 和原整合包文件，导入不调用安装器', async () => {
++  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-full-pack-'));
++  try {
++    const sourceRoot = path.join(root, 'source');
++    const dataRoot = path.join(sourceRoot, 'dataRoot');
++    const gameDir = path.join(dataRoot, '.minecraft');
++    const instanceDir = path.join(dataRoot, 'instances', 'pack');
++    const versionId = '1.20.1-forge-47.4.13';
++    const baseVersion = '1.20.1';
++    for (const id of [baseVersion, versionId]) {
++      fs.mkdirSync(path.join(gameDir, 'versions', id), { recursive: true });
++    }
++    fs.writeFileSync(
++      path.join(gameDir, 'versions', baseVersion, `${baseVersion}.json`),
++      JSON.stringify({ id: baseVersion, javaVersion: { majorVersion: 17 } })
++    );
++    fs.writeFileSync(
++      path.join(gameDir, 'versions', baseVersion, 'aurora.json'),
++      JSON.stringify({ loader: 'vanilla', mcVersion: baseVersion })
++    );
++    fs.writeFileSync(
++      path.join(gameDir, 'versions', versionId, `${versionId}.json`),
++      JSON.stringify({ id: versionId, inheritsFrom: baseVersion })
++    );
++    fs.writeFileSync(
++      path.join(gameDir, 'versions', versionId, 'aurora.json'),
++      JSON.stringify({ loader: 'forge', loaderVersion: '47.4.13', mcVersion: baseVersion })
++    );
++    fs.mkdirSync(path.join(gameDir, 'libraries', 'a'), { recursive: true });
++    fs.writeFileSync(path.join(gameDir, 'libraries', 'a', 'lib.jar'), 'lib');
++    fs.mkdirSync(path.join(gameDir, 'assets', 'indexes'), { recursive: true });
++    fs.writeFileSync(path.join(gameDir, 'assets', 'indexes', '5.json'), '{}');
++    fs.mkdirSync(path.join(instanceDir, 'mods'), { recursive: true });
++    fs.mkdirSync(path.join(instanceDir, 'config'), { recursive: true });
++    fs.writeFileSync(path.join(instanceDir, 'mods', 'a.jar'), 'mod');
++    fs.writeFileSync(path.join(instanceDir, 'config', 'x.toml'), 'a=1');
++    const sourcePack = path.join(sourceRoot, 'sample.mrpack');
++    fs.writeFileSync(sourcePack, 'fake mrpack');
++    fs.writeFileSync(
++      path.join(instanceDir, '.aurora-pack.json'),
++      JSON.stringify({
++        name: 'Full Pack',
++        minecraft: baseVersion,
++        loader: 'forge',
++        loaderVersion: '47.4.13',
++        versionId,
++        sourcePack,
++      })
++    );
++    fs.mkdirSync(path.join(dataRoot, 'data', 'runtime', 'jre-17', 'bin'), { recursive: true });
++    fs.writeFileSync(path.join(dataRoot, 'data', 'runtime', 'jre-17', 'bin', 'java.exe'), 'java');
++
++    const sourceData = {
++      gameDir,
++      selectedVersionId: versionId,
++      instanceGameDirs: { [versionId]: instanceDir },
++      customDownloadSource: '',
++    };
++    const exporter = new ModpackManager({
++      config: fakeConfig(sourceData),
++      logger: { info() {}, warn() {} },
++      shell: {},
++      installer: {},
++      dataRoot: dataRoot,
++    });
++    const exported = await exporter.exportFull(versionId, path.join(root, 'exports'));
++    assert.equal(exported.metadata.format, 'aurora-full/1');
++    assert.deepEqual(exported.versions, [versionId, baseVersion]);
++    assert.deepEqual(exported.runtime, ['jre-17']);
++    assert.equal(exported.pack, true);
++    const exportDir = exported.targetDir;
++    assert.ok(fs.existsSync(path.join(exportDir, 'instance', 'mods', 'a.jar')));
++    assert.ok(fs.existsSync(path.join(exportDir, 'game', 'versions', baseVersion, `${baseVersion}.json`)));
++    assert.ok(fs.existsSync(path.join(exportDir, 'game', 'libraries', 'a', 'lib.jar')));
++    assert.ok(fs.existsSync(path.join(exportDir, 'game', 'assets', 'indexes', '5.json')));
++    assert.ok(fs.existsSync(path.join(exportDir, 'runtime', 'jre-17', 'bin', 'java.exe')));
++    assert.ok(fs.existsSync(path.join(exportDir, 'pack', 'sample.mrpack')));
++
++    const targetRoot = path.join(root, 'target');
++    const targetGameDir = path.join(targetRoot, '.minecraft');
++    fs.mkdirSync(path.join(targetGameDir, 'libraries', 'a'), { recursive: true });
++    fs.writeFileSync(path.join(targetGameDir, 'libraries', 'a', 'lib.jar'), 'OLD');
++    fs.mkdirSync(path.join(targetRoot, 'data', 'runtime', 'jre-17', 'bin'), { recursive: true });
++    fs.writeFileSync(path.join(targetRoot, 'data', 'runtime', 'jre-17', 'bin', 'java.exe'), 'OLDJ');
++    const targetData = {
++      gameDir: targetGameDir,
++      selectedVersionId: '',
++      instanceGameDirs: {},
++      customDownloadSource: '',
++    };
++    const importer = new ModpackManager({
++      config: fakeConfig(targetData),
++      logger: { info() {}, warn() {} },
++      shell: {},
++      installer: new Proxy({}, { get() { throw new Error('导入完整环境不应调用安装器'); } }),
++      dataRoot: targetRoot,
++    });
++    const imported = await importer.importFull(exportDir);
++    assert.equal(imported.versionId, versionId);
++    assert.ok(fs.existsSync(path.join(targetGameDir, 'versions', versionId, `${versionId}.json`)));
++    assert.ok(fs.existsSync(path.join(targetGameDir, 'versions', baseVersion, `${baseVersion}.json`)));
++    assert.equal(fs.readFileSync(path.join(targetGameDir, 'libraries', 'a', 'lib.jar'), 'utf8'), 'lib');
++    assert.ok(fs.existsSync(path.join(targetGameDir, 'assets', 'indexes', '5.json')));
++    assert.equal(
++      fs.readFileSync(path.join(targetRoot, 'data', 'runtime', 'jre-17', 'bin', 'java.exe'), 'utf8'),
++      'java'
++    );
++    assert.ok(fs.existsSync(path.join(imported.instanceDir, 'mods', 'a.jar')));
++    assert.ok(fs.existsSync(path.join(imported.instanceDir, 'config', 'x.toml')));
++    assert.equal(targetData.instanceGameDirs[versionId], imported.instanceDir);
++    assert.ok(fs.existsSync(path.join(imported.instanceDir, 'pack', 'sample.mrpack')));
++    const importedMeta = JSON.parse(
++      fs.readFileSync(path.join(imported.instanceDir, '.aurora-pack.json'), 'utf8')
++    );
++    assert.equal(importedMeta.sourcePack, path.join(imported.instanceDir, 'pack', 'sample.mrpack'));
++
++    // 新的默认交付形式：完整环境导出为单个 zip，导入也从 zip 恢复。
++    const zipPath = path.join(root, 'full-env.zip');
++    const zipExport = await exporter.exportFullZip(versionId, zipPath);
++    assert.equal(zipExport.targetZip, zipPath);
++    assert.ok(fs.existsSync(zipPath));
++    const zipTargetRoot = path.join(root, 'zip-target');
++    const zipTargetGameDir = path.join(zipTargetRoot, '.minecraft');
++    const zipTargetData = {
++      gameDir: zipTargetGameDir,
++      selectedVersionId: '',
++      instanceGameDirs: {},
++      customDownloadSource: '',
++    };
++    const zipImporter = new ModpackManager({
++      config: fakeConfig(zipTargetData),
++      logger: { info() {}, warn() {} },
++      shell: {},
++      installer: new Proxy({}, { get() { throw new Error('zip 导入不应调用安装器'); } }),
++      dataRoot: zipTargetRoot,
++    });
++    const zipImported = await zipImporter.importFullZip(zipPath);
++    assert.equal(zipImported.versionId, versionId);
++    assert.ok(fs.existsSync(path.join(zipTargetGameDir, 'versions', baseVersion, `${baseVersion}.json`)));
++    assert.ok(fs.existsSync(path.join(zipTargetGameDir, 'libraries', 'a', 'lib.jar')));
++    assert.ok(fs.existsSync(path.join(zipTargetRoot, 'data', 'runtime', 'jre-17', 'bin', 'java.exe')));
++    assert.ok(fs.existsSync(path.join(zipImported.instanceDir, 'mods', 'a.jar')));
++    assert.ok(fs.existsSync(path.join(zipImported.instanceDir, 'pack', 'sample.mrpack')));
++  } finally {
++    fs.rmSync(root, { recursive: true, force: true });
++  }
++});
+diff --git a/test/panel-ids.test.js b/test/panel-ids.test.js
+--- a/test/panel-ids.test.js
++++ b/test/panel-ids.test.js
+@@ -50,6 +50,10 @@
+   assert.ok(ids.includes('telx-mem-line'), '应有文字行 id=telx-mem-line');
+   assert.ok(!ids.includes('telx-cpu'), '文字行不许再用裸 id=telx-cpu（会与进度条撞车）');
+   assert.ok(!ids.includes('telx-mem'), '文字行不许再用裸 id=telx-mem（会与进度条撞车）');
++  // 进度条填充是动态 id（telx-cpu / telx-mem / telx-state），静态块不能占用这些 id。
++  for (const id of ['telx-cpu', 'telx-mem', 'telx-state']) {
++    assert.ok(!ids.includes(id), `静态 id 不能和进度条 id=${id} 撞车`);
++  }
+   // 代码里 setBar 写入的 id 也必须落在进度条那一套上
+   assert.ok(/byId\(`telx-\$\{id\}`\)/.test(src), 'setBar 应写 `telx-${id}` 这一套 id');
+ });
+diff --git a/test/pinyin-search.test.js b/test/pinyin-search.test.js
+--- a/test/pinyin-search.test.js
++++ b/test/pinyin-search.test.js
+@@ -67,14 +67,14 @@
+   assert.strictEqual(pinyin[0].item.id, 'set-mem');
+ });
+ 
+-test('拼音命中面板条目：ri zhi → 软件日志 / 日志流', async () => {
+-  // 2026-12-06 拆窗后有两个日志类条目：软件日志（大窗，带级别过滤）与日志流（小窗，自动跟随）。
++test('拼音命中面板条目：ri zhi → 软件日志 / 游戏日志', async () => {
++  // 两个日志方向：软件日志=启动器 launcher.log（带级别过滤），游戏日志=实例里最近一次游戏输出。
+   // 两个都该被「ri zhi」命中；谁排第一不作硬约束（标签长度不同，评分会浮动）。
+   const [{ ITEMS }, { searchItems }] = await load();
+   const hits = searchItems('ri zhi', ITEMS);
+   const ids = hits.map((h) => h.item.id);
+   assert.ok(ids.includes('panel-logs'), `「ri zhi」应命中软件日志，实际：${ids.join(',')}`);
+-  assert.ok(ids.includes('panel-trace'), `「ri zhi」应命中日志流，实际：${ids.join(',')}`);
++  assert.ok(ids.includes('panel-trace'), `「ri zhi」应命中游戏日志，实际：${ids.join(',')}`);
+   assert.ok(['logs', 'trace'].includes(hits[0].item.panel), `首条应是日志类面板，实际：${hits[0].item.id}`);
+ });
+ 

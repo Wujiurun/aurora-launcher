@@ -1,0 +1,466 @@
+/* 独立面板窗口的样式：跟主窗口同一套「数据流」语言，但只装一件事 */
+
+.pnl-body {
+  --bg: #04070a;
+  --panel: rgba(9, 18, 22, 0.86);
+  --line: rgba(62, 242, 179, 0.18);
+  --line-strong: rgba(62, 242, 179, 0.4);
+  --text: #dcf7ef;
+  --text-soft: #a9cdc6;
+  --muted: #6f918f;
+  --muted-2: #4d6b6b;
+  --accent: #3ef2b3;
+  --blue: #46c8ff;
+  --purple: #b98cff;
+  --orange: #ffb454;
+  --danger: #ff5f56;
+  --warn: #ffcc66;
+  --mono: "JetBrains Mono", "Cascadia Mono", "Consolas", "Noto Sans Mono CJK SC", monospace;
+  margin: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background:
+    radial-gradient(520px 280px at 12% -6%, rgba(70, 200, 255, 0.1), transparent 60%),
+    radial-gradient(420px 260px at 100% 4%, rgba(62, 242, 179, 0.08), transparent 60%), var(--bg);
+  color: var(--text);
+  font-family: "Noto Sans CJK SC", "Microsoft YaHei UI", system-ui, sans-serif;
+  font-size: 13px;
+  overflow: hidden;
+  user-select: none;
+}
+
+.pnl-body * {
+  box-sizing: border-box;
+}
+
+.svg-sprite {
+  display: none;
+}
+
+.icon {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pnl-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 6px 0 12px;
+  border-bottom: 1px solid var(--line);
+  background: linear-gradient(180deg, rgba(8, 18, 22, 0.95), rgba(5, 12, 15, 0.7));
+  -webkit-app-region: drag;
+}
+
+.pnl-head > * {
+  -webkit-app-region: no-drag;
+}
+
+.pnl-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 8px rgba(62, 242, 179, 0.8);
+}
+
+.pnl-title {
+  font-size: 12.5px;
+  letter-spacing: 0.04em;
+  color: var(--text);
+}
+
+.pnl-kind {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.18em;
+  color: var(--accent);
+  border: 1px solid rgba(62, 242, 179, 0.3);
+  padding: 0 5px;
+}
+
+.pnl-spacer {
+  flex: 1;
+}
+
+.pnl-btn {
+  width: 26px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font-family: var(--mono);
+  font-size: 10px;
+}
+
+.pnl-btn:hover {
+  color: var(--text);
+  border-color: var(--line);
+  background: rgba(62, 242, 179, 0.06);
+}
+
+.pnl-btn.wide {
+  width: auto;
+  padding: 0 8px;
+}
+
+.pnl-close:hover {
+  color: #fff;
+  background: rgba(255, 95, 86, 0.24);
+  border-color: rgba(255, 95, 86, 0.5);
+}
+
+.pnl-body-main {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px 14px 16px;
+}
+
+.pnl-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-top: 1px solid var(--line);
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: var(--muted-2);
+  letter-spacing: 0.08em;
+}
+
+/* ── 系统状态 ── */
+.stat-hero {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.stat-tile {
+  border: 1px solid var(--line);
+  background: linear-gradient(180deg, rgba(9, 22, 26, 0.9), rgba(5, 12, 15, 0.7));
+  padding: 10px 12px;
+  position: relative;
+}
+
+.stat-tile::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: -1px;
+  width: 10px;
+  height: 10px;
+  border-top: 1px solid var(--accent);
+  border-left: 1px solid var(--accent);
+  opacity: 0.6;
+}
+
+.stat-tile .k {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.16em;
+  color: var(--muted);
+}
+
+.stat-tile .v {
+  font-family: var(--mono);
+  font-size: 26px;
+  line-height: 1.2;
+  color: var(--text);
+  margin-top: 2px;
+}
+
+.stat-tile .v small {
+  font-size: 11px;
+  color: var(--muted);
+  letter-spacing: 0.06em;
+}
+
+.stat-tile .sub {
+  font-size: 10px;
+  color: var(--muted);
+  margin-top: 3px;
+}
+
+.spark-wrap {
+  border: 1px solid var(--line);
+  background: rgba(3, 9, 11, 0.9);
+  padding: 6px;
+  margin-bottom: 12px;
+}
+
+#pnl-spark {
+  width: 100%;
+  height: 84px;
+  display: block;
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  border: 1px solid var(--line);
+}
+
+.rows > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 10px;
+  background: rgba(6, 15, 18, 0.6);
+  font-family: var(--mono);
+  font-size: 10.5px;
+}
+
+.rows span {
+  color: var(--muted);
+  letter-spacing: 0.06em;
+}
+
+.rows b {
+  color: var(--text-soft);
+  font-weight: 500;
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 62%;
+}
+
+/* ── 日志 ── */
+.log-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+
+.log-tools .chip {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
+  padding: 3px 7px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  background: rgba(6, 16, 20, 0.7);
+  cursor: pointer;
+}
+
+.log-tools .chip.on {
+  color: var(--accent);
+  border-color: var(--line-strong);
+  background: rgba(62, 242, 179, 0.08);
+}
+
+.log-view {
+  border: 1px solid var(--line);
+  background: rgba(3, 9, 11, 0.92);
+  font-family: var(--mono);
+  font-size: 10.5px;
+  line-height: 1.6;
+  padding: 6px 8px;
+  height: calc(100vh - 152px);
+  overflow: auto;
+  user-select: text;
+}
+
+.log-line {
+  display: grid;
+  grid-template-columns: 62px 42px minmax(0, 1fr);
+  gap: 8px;
+  padding: 1px 0;
+  border-bottom: 1px dotted rgba(62, 242, 179, 0.05);
+}
+
+.log-line .t {
+  color: var(--muted-2);
+}
+
+.log-line .lv {
+  color: var(--accent);
+  opacity: 0.8;
+}
+
+.log-line.warn .lv,
+.log-line.warn .m {
+  color: var(--warn);
+}
+
+.log-line.error .lv,
+.log-line.error .m {
+  color: var(--danger);
+}
+
+.log-line .m {
+  color: var(--text-soft);
+  word-break: break-word;
+  white-space: pre-wrap;
+}
+
+/* ── 软件状态 ── */
+.sect {
+  margin-bottom: 12px;
+}
+
+.sect-title {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.18em;
+  color: var(--accent);
+  margin-bottom: 5px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.sect-title::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, var(--line), transparent);
+}
+
+/* ── 遥测窗口（kind=tele）：从 DECK 主窗右栏搬出来的 ── */
+.telx-spark {
+  border: 1px solid var(--line);
+  background: rgba(3, 9, 11, 0.9);
+  padding: 6px;
+  margin-bottom: 10px;
+}
+
+#telx-canvas {
+  width: 100%;
+  height: 58px;
+  display: block;
+}
+
+.telx-spark-meta {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  margin-top: 4px;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.telx-spark-meta span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.telx-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.telx-bar-top {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+  margin-bottom: 3px;
+}
+
+.telx-bar-top b {
+  color: var(--text-soft);
+  font-weight: 500;
+}
+
+.telx-track {
+  height: 5px;
+  border: 1px solid var(--line);
+  background: rgba(6, 16, 20, 0.8);
+}
+
+.telx-track > i {
+  display: block;
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, rgba(62, 242, 179, 0.55), var(--accent));
+  transition: width 0.35s ease;
+}
+
+.telx-facts {
+  border: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.telx-facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 5px 8px;
+  background: rgba(6, 16, 20, 0.55);
+  font-size: 11px;
+}
+
+.telx-facts span {
+  color: var(--muted);
+}
+
+.telx-facts b {
+  color: var(--text-soft);
+  font-weight: 500;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  text-align: right;
+  word-break: break-all;
+}
+
+/* ── 日志流窗口（kind=trace）：从 DECK 主窗底栏搬出来的 ── */
+.trx-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  flex-wrap: wrap;
+}
+
+.trx-tools .chip {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
+  padding: 3px 7px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  background: rgba(6, 16, 20, 0.7);
+  cursor: pointer;
+}
+
+.trx-tools .chip.on {
+  color: var(--accent);
+  border-color: var(--line-strong);
+  background: rgba(62, 242, 179, 0.08);
+}
+
+.trx-view {
+  border: 1px solid var(--line);
+  background: rgba(3, 9, 11, 0.92);
+  font-family: var(--mono);
+  font-size: 10.5px;
+  line-height: 1.55;
+  padding: 5px 8px;
+  height: calc(100vh - 148px);
+  overflow: auto;
+  user-select: text;
+}

@@ -1,0 +1,71 @@
+最新累计修复版（修复一）编译记录
+=================================
+
+编译日期：2026-12-18（累计修复；本次新增 Forge 启动 classpath 修复）
+
+一、源码与构建环境
+------------------
+源码：G:\AI_Backup\ai12（只读复制）
+独立编译目录：E:\mine\aurora-build-fix1
+累计基础：2026-12-15 ZeroTier 修复 + 2026-12-16 下载源/测速/自定义源/Java 镜像/aria2 源传导
+累计新增：整合包 .mrpack 本地复用、MCIM 镜像、TaskPool/aria2；完整整合包 zip 一键导出/导入；Forge 1.20.1 启动 classpath 修复
+本次编译期间 G 盘 U 盘暂时拔出，node_modules 使用本地副本 E:\mine\ai12-src\node_modules 完成构建；U 盘插回后已同步产物。
+
+Node：v24.22.3
+electron-builder：26.18.0
+Electron：44.10.2 x64
+目标：Windows x64，NSIS + portable + win-unpacked
+
+命令：
+node node_modules\electron-builder\cli.js --win nsis portable --x64 --publish never
+
+环境：
+ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/
+ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-binaries/
+CSC_IDENTITY_AUTO_DISCOVERY=false
+
+结果：退出码 0（日志见 编译日志.txt）。未签名，符合预期。
+注：electron-builder 日志中 npm 不在 PATH 是环境提示，随后自动使用 node_modules 手工遍历并成功完成。
+
+二、最终产物
+------------
+AuroraLauncher-Setup-1.0.0.exe
+大小：131,170,302 字节
+SHA-256：3d450816cbfb92c006e76d394d4af942d2cb1c53e5c99f8589623eec5a4889a2
+
+AuroraLauncher-1.0.0-portable.exe
+大小：119,803,714 字节
+SHA-256：54f61f3b7c50739d0ebbfcb98093c8a7843b5d43f485b5aec8b98ee063d500b1
+
+AuroraLauncher-Setup-1.0.0.exe.blockmap
+大小：137,501 字节
+SHA-256：4108f04d66d00fff5bfeceab4e3dd03be4e0fa1b68245d2639bad4156a00ecd2
+
+fixed-win-unpacked\极光启动器.exe
+大小：246,332,928 字节
+SHA-256：7d68a9b033ff7277a211c21c2779cb65eac3405d07bcf0408320742c062b4faa
+
+fixed-win-unpacked\resources\app.asar
+大小：1,300,957 字节
+SHA-256：1ae1ef523c4f6fea1bb67cdcaa0dad82579efd662c2ff8f0c26c0711723a595a
+
+三、编译后核对
+--------------
+- 测试：206 项 / 206 全部通过（两条旧 Windows 平台断言已修正；测试文件不打包进 app.asar，启动器程序产物未变）。
+- ASAR 解包核对包含：Forge classpath 修复（skipInheritedJar / usesFmlModuleLoader）、完整整合包 zip 导出/导入、本地文件复用、MCIM 镜像、aria2 TAB 多 URI、路径/URL 校验、下载源/测速/自定义源等代码。
+- 真实 Forge 1.20.1 启动验证：移除 classpath 中原版 1.20.1.jar 后，148 个 Mod 全开稳定运行 120 秒；新 classpath 93 项且不含原版 jar。
+- 界面验证截图（退出码均为 0）：
+  - 验证截图-下载中心.png
+  - 验证截图-导入完整整合包.png
+  - 验证截图-Mods管理.png
+  - 验证截图-设置.png
+  - 验证截图-测速.png
+  - 验证截图-便携版.png
+  - 验证截图-本机148Mods.png
+
+四、替换
+--------
+- G:\ 根目录 Setup / Portable：已替换为本次最新版。
+- G:\AI_Backup\ai12\release 根目录 Setup / Portable / blockmap：已替换为本次最新版。
+- E:\mine\aurora-mc-launcher 程序文件：已替换为本次最新版，data/ 与 .minecraft/ 保留。
+- release\win-unpacked 原始基准文件未覆盖；最新解包版在 修复一\fixed-win-unpacked。
