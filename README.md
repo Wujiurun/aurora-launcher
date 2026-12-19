@@ -1,7 +1,11 @@
 # 极光启动器 · Aurora Launcher
 
-一个用 Electron 写的 Minecraft Java 版启动器：**能下载、能启动、能装 Mod、能联机、能语音**。
-界面是自研的「数据流 Deck」：功能区树 + 搜索栏 + 独立面板 + 实时遥测，中文 UI，深色主题。
+极光启动器（Aurora Launcher）是一款面向 Windows 与 Linux 的 Minecraft Java 版启动器：**能下载、能启动、能管理整合包与 Mod、能联机、能语音**。界面是自研的「数据流 Deck」：功能区树 + 搜索栏 + 独立面板 + 实时遥测，中文 UI，深色主题。
+
+Aurora Launcher is a Minecraft: Java Edition launcher for Windows and Linux — download and launch game versions, manage modpacks and mods, play over LAN, and use built-in voice chat. Its custom "Dataflow Deck" UI combines a feature tree, search bar, dockable panels and live telemetry. Chinese UI, dark theme.
+
+本项目为独立开发，与 PCL2、HMCL、Modrinth 等第三方项目没有关联，也未获得其认可或授权；文中提到的第三方名称仅用于说明兼容性。
+This is an independent project, not affiliated with or endorsed by PCL2, HMCL, Modrinth or any other third-party project; third-party names are used only to describe compatibility.
 
 ![首页](docs/screenshots/home.png)
 
@@ -211,9 +215,21 @@ build/                  图标与安装器自定义脚本
 - **跨网的边界（写清楚，别让用户期待落空）**：本启动器**不自建中继节点、也不自研 UDP 打洞**。自动发现是 UDP 4445 二层广播，只在同一网段有效；跨网段、手机热点（运营商 CGNAT）、只放行 TCP 的代理/VPN 环境下，**入站方向通常不可达**，这是网络环境决定的，不是启动器能修的。跨网请自备 ZeroTier / Tailscale 这类免费虚拟局域网，或在自己有公网 IP 的机器上做端口映射；CGNAT 下开服可以对接 playit.gg 之类的免费隧道。启动器负责把 JVM、端口、地址串起来，网络路径由你选。
 - 多网卡机器（装了 Hyper-V / WSL / WSA / VMware）上，「全网广播」只会从默认路由那块网卡出去，所以启动器**对每块 IPv4 网卡各发一条子网定向广播**，接收端也逐网卡加入多播组；联机页会显示「本机广播：N 块网卡入组 · M 个目标地址」，M 明显小于网卡数就说明有网卡没启用。
 
-## 开源许可与合规
+## 开源许可
 
-本项目自身以 **GNU General Public License v3.0**（GPL-3.0-only）发布，源码仓库：https://github.com/Wujiurun/aurora-launcher ，协议原文见仓库根目录 `LICENSE`。再分发或修改后分发须遵守 GPLv3；第三方组件的协议义务同样必须履行：
+本项目采用 **GNU General Public License v3.0**（GPL-3.0-only）许可，协议原文见仓库根目录 [`LICENSE`](LICENSE)，源码托管在 https://github.com/Wujiurun/aurora-launcher 。第三方组件的许可与义务如下：
+
+### 免责声明 / Disclaimer
+
+本软件按「现状（AS IS）」提供，不附带任何明示或暗示的担保，包括但不限于适销性、特定用途适用性与不侵权担保。在适用法律允许的最大范围内，作者与贡献者不对因使用或无法使用本软件产生的任何直接、间接、附带、特殊、惩罚性或后果性损失承担责任（包括但不限于数据丢失、存档损坏、设备故障或第三方索赔）。完整法律条款见 `LICENSE`（GPLv3 第 15、16 条）。
+
+本软件不是 Minecraft 官方产品，未获 Mojang / Microsoft 认可或关联；Minecraft 归 Mojang / Microsoft 所有，使用须遵守 Minecraft EULA。随包分发的第三方程序（aria2、ZeroTier、Tailscale、EasyTier、Terracotta 等）各自遵循其自身许可，见 `LICENSES/` 与 `tools/*/LICENSE`。
+
+This software is provided "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, including but not limited to the warranties of merchantability, fitness for a particular purpose and noninfringement. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE for any claim, damages or other liability, whether in an action of contract, tort or otherwise, arising from, out of or in connection with the software or the use or other dealings in the software — including but not limited to data loss, world corruption, device failure or third-party claims. See `LICENSE` (GPLv3 sections 15 and 16) for the full terms.
+
+This is not an official Minecraft product and is not approved by or associated with Mojang or Microsoft. Third-party programs bundled in the release (aria2, ZeroTier, Tailscale, EasyTier, Terracotta, ...) remain under their own licenses; see `LICENSES/` and `tools/*/LICENSE`.
+
+第三方组件清单：
 
 - `npm run licenses` 扫描生产依赖，把每个包的协议原文复制到 `LICENSES/<包名>@<版本>/`，并生成 `LICENSES/manifest.json` 与 `LICENSES/THIRD-PARTY.md`。
 - 安装包会带上整个 `LICENSES/` 目录（`build.files` 里已配置），分发时协议原文随包走。
