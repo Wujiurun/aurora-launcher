@@ -207,6 +207,10 @@ test('mrpack 导入会复用同目录下校验通过的本地文件，不联网�
       installer: { installVanilla: async () => 'v1' },
       dataRoot: root,
     });
+    // 模拟原版安装把版本目录落盘（auto-fork 需要从它复制独立版本）
+    fs.mkdirSync(path.join(root, 'game', 'versions', 'v1'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'game', 'versions', 'v1', 'v1.json'), JSON.stringify({ id: 'v1' }));
+    fs.writeFileSync(path.join(root, 'game', 'versions', 'v1', 'aurora.json'), JSON.stringify({ loader: 'vanilla' }));
     const result = await manager.install(packFile);
     assert.equal(result.localReused, 1);
     assert.equal(fs.readFileSync(path.join(result.instanceDir, 'mods', 'a.jar'), 'utf8'), 'local mod content');
@@ -215,6 +219,13 @@ test('mrpack 导入会复用同目录下校验通过的本地文件，不联网�
     assert.equal(meta.localReused, 1);
     assert.equal(meta.sourcePack, path.join(result.instanceDir, 'pack', 'pack.mrpack'));
     assert.ok(fs.existsSync(meta.sourcePack));
+    // 自动为这个整合包复制独立版本（pack 是通用文件名，回退用整合包显示名 Local Reuse）
+    assert.equal(result.versionId, 'Local Reuse');
+    assert.equal(meta.versionId, 'Local Reuse');
+    assert.equal(data.instanceGameDirs['Local Reuse'], result.instanceDir);
+    assert.ok(fs.existsSync(path.join(root, 'game', 'versions', 'Local Reuse', 'Local Reuse.json')));
+    // 原基础版本仍保留，供后续导入复用
+    assert.ok(fs.existsSync(path.join(root, 'game', 'versions', 'v1', 'v1.json')));
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
@@ -318,7 +329,13 @@ test('完整环境导出/导入包含实例、版本、依赖库、资源、Java
       dataRoot: targetRoot,
     });
     const imported = await importer.importFull(exportDir);
-    assert.equal(imported.versionId, versionId);
+    // 导入完整环境会自动给这个整合包复制一份独立版本，原基础版本仍保留
+    assert.notEqual(imported.versionId, versionId);
+    assert.ok(fs.existsSync(path.join(targetGameDir, 'versions', imported.versionId, `${imported.versionId}.json`)));
+    assert.equal(
+      JSON.parse(fs.readFileSync(path.join(targetGameDir, 'versions', imported.versionId, `${imported.versionId}.json`), 'utf8')).id,
+      imported.versionId
+    );
     assert.ok(fs.existsSync(path.join(targetGameDir, 'versions', versionId, `${versionId}.json`)));
     assert.ok(fs.existsSync(path.join(targetGameDir, 'versions', baseVersion, `${baseVersion}.json`)));
     assert.equal(fs.readFileSync(path.join(targetGameDir, 'libraries', 'a', 'lib.jar'), 'utf8'), 'lib');
@@ -329,12 +346,13 @@ test('完整环境导出/导入包含实例、版本、依赖库、资源、Java
     );
     assert.ok(fs.existsSync(path.join(imported.instanceDir, 'mods', 'a.jar')));
     assert.ok(fs.existsSync(path.join(imported.instanceDir, 'config', 'x.toml')));
-    assert.equal(targetData.instanceGameDirs[versionId], imported.instanceDir);
+    assert.equal(targetData.instanceGameDirs[imported.versionId], imported.instanceDir);
     assert.ok(fs.existsSync(path.join(imported.instanceDir, 'pack', 'sample.mrpack')));
     const importedMeta = JSON.parse(
       fs.readFileSync(path.join(imported.instanceDir, '.aurora-pack.json'), 'utf8')
     );
     assert.equal(importedMeta.sourcePack, path.join(imported.instanceDir, 'pack', 'sample.mrpack'));
+    assert.equal(importedMeta.versionId, imported.versionId);
 
     // 跨平台完整环境必须拒绝，而且不能覆盖现有 libraries / runtime。
     const metaPath = path.join(exportDir, 'aurora-full.json');
@@ -377,7 +395,12 @@ test('完整环境导出/导入包含实例、版本、依赖库、资源、Java
       dataRoot: zipTargetRoot,
     });
     const zipImported = await zipImporter.importFullZip(zipPath);
-    assert.equal(zipImported.versionId, versionId);
+    assert.notEqual(zipImported.versionId, versionId);
+    assert.ok(
+      fs.existsSync(
+        path.join(zipTargetGameDir, 'versions', zipImported.versionId, `${zipImported.versionId}.json`)
+      )
+    );
     assert.ok(fs.existsSync(path.join(zipTargetGameDir, 'versions', baseVersion, `${baseVersion}.json`)));
     assert.ok(fs.existsSync(path.join(zipTargetGameDir, 'libraries', 'a', 'lib.jar')));
     assert.ok(fs.existsSync(path.join(zipTargetRoot, 'data', 'runtime', 'jre-17', 'bin', 'java.exe')));

@@ -409,7 +409,7 @@ async function renderApp() {
     info = null;
   }
   info = info || {
-    version: '1.0.2',
+    version: '1.0.3',
     electron: '—',
     chrome: '—',
     node: '—',

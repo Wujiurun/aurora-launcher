@@ -148,7 +148,8 @@ export function mountVersions(root, ctx) {
     }
   });
 
-  // 整合包实例列表：同一版本可挂多个实例，这里切换当前使用哪个
+  // 整合包实例列表：只有多个实例共用同一个版本 id 时才需要在这里切换；
+  // 现在每个整合包各有一个独立版本（导入时自动复制），这个面板默认就不显示了。
   const instPanel = root.querySelector('#instance-panel');
   const paintInstances = async () => {
     if (!instPanel) return;
@@ -159,14 +160,19 @@ export function mountVersions(root, ctx) {
       res = null;
     }
     const list = res?.list || [];
-    instPanel.hidden = !list.length;
-    if (!list.length) {
+    const counts = new Map();
+    for (const x of list) {
+      if (x.versionId) counts.set(x.versionId, (counts.get(x.versionId) || 0) + 1);
+    }
+    const sharedList = list.filter((x) => x.versionId && (counts.get(x.versionId) || 0) > 1);
+    instPanel.hidden = !sharedList.length;
+    if (!sharedList.length) {
       instPanel.innerHTML = '';
       return;
     }
     instPanel.innerHTML =
-      `<div class="instance-panel-head">整合包实例（${list.length}）<span class="hint">同一版本可挂多个实例，点「使用」切换当前实例</span></div>` +
-      list
+      `<div class="instance-panel-head">共用同一版本的实例（${sharedList.length}）<span class="hint">仅当多个整合包共用一个版本时才需要在这里切换；独立版本直接在版本列表里选</span></div>` +
+      sharedList
         .map(
           (x) => `<div class="instance-row${x.current ? ' current' : ''}">
             <div class="instance-main">

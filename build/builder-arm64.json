@@ -20,6 +20,6 @@
     "icon": "build/icon.ico"
   },
   "portable": {
-    "artifactName": "Aurostrand-1.0.2-portable-arm64.exe"
+    "artifactName": "Aurostrand-1.0.3-portable-arm64.exe"
   }
 }

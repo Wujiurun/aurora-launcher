@@ -214,7 +214,7 @@ function updateChrome() {
   const config = state.config;
   if (!config) return;
   const selected = getSelected();
-  document.getElementById('side-version').textContent = info?.version || '1.0.2';
+  document.getElementById('side-version').textContent = info?.version || '1.0.3';
   const user = document.getElementById('user-card');
   if (user) {
     const account = config.accounts?.find((a) => a.id === config.selectedAccountId) || config.accounts?.[0];

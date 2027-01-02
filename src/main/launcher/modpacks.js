@@ -49,6 +49,71 @@ function modrinthMirrorUrl(url) {
   return '';
 }
 
+const GENERIC_PACK_LABELS = new Set(['modpack', 'pack', 'instance', 'minecraft', '整合包', '下载', 'download']);
+
+/** 从整合包文件名/显示名得到版本标签（去掉扩展名和完整包平台后缀，作为新版本 id 的基础）。 */
+function versionLabelFromFile(file, fallback = '') {
+  let raw = file ? path.basename(String(file)) : '';
+  raw = raw.replace(/\.(mrpack|zip)$/i, '');
+  raw = raw
+    .replace(/[-_ ](?:windows|win|linux)[-_ ]+完整整合包$/i, '')
+    .replace(/[-_ ](?:pcl|完整)整合包$/i, '');
+  if (!raw || GENERIC_PACK_LABELS.has(raw.toLowerCase())) raw = String(fallback || '').trim() || raw;
+  return raw;
+}
+
+/** 把任意文本清理成合法版本 id（保留中文/空格/版本点号，只挡路径分隔符与非法文件名字符）。 */
+function sanitizeVersionIdInput(value) {
+  let id = String(value == null ? '' : value)
+    .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '')
+    .replace(/\.{2,}/g, '.')
+    .trim()
+    .replace(/[. ]+$/, '');
+  if (id.length > 100) id = id.slice(0, 100).trim().replace(/[. ]+$/, '');
+  return isSafeVersionId(id) ? id : '';
+}
+
+async function uniqueVersionId(versionsDir, base) {
+  let id = base;
+  let n = 2;
+  while (await pathExists(path.join(versionsDir, id))) {
+    const suffix = `-${n}`;
+    id = `${base.slice(0, 120 - suffix.length)}${suffix}`;
+    n += 1;
+  }
+  return id;
+}
+
+/**
+ * 为整合包实例复制一份自己的版本（版本目录、JSON、独立版 jar），
+ * 这样每个整合包在版本列表里都有自己的条目，切换整合包只需选版本，不必来回点「使用」。
+ * 只改副本：原基础版本仍然保留，供后续安装/导入其他整合包复用。
+ */
+async function forkVersionForInstance({ gameDir, sourceVersionId, label, logger = null }) {
+  const versionsDir = path.join(gameDir, 'versions');
+  const srcDir = path.join(versionsDir, sourceVersionId);
+  const srcJson = path.join(srcDir, `${sourceVersionId}.json`);
+  if (!(await pathExists(srcJson))) return sourceVersionId;
+  const base =
+    sanitizeVersionIdInput(label) || sanitizeVersionIdInput(sourceVersionId) || `modpack-${Date.now().toString(36)}`;
+  const newId = await uniqueVersionId(versionsDir, base);
+  const dstDir = path.join(versionsDir, newId);
+  try {
+    await fsp.cp(srcDir, dstDir, { recursive: true, force: false, errorOnExist: true });
+    const data = JSON.parse(await fsp.readFile(srcJson, 'utf8'));
+    data.id = newId;
+    await fsp.writeFile(path.join(dstDir, `${newId}.json`), JSON.stringify(data, null, 2), 'utf8');
+    await fsp.rm(path.join(dstDir, `${sourceVersionId}.json`), { force: true });
+    const oldJar = path.join(dstDir, `${sourceVersionId}.jar`);
+    if (await pathExists(oldJar)) await fsp.rename(oldJar, path.join(dstDir, `${newId}.jar`));
+  } catch (e) {
+    await rmrf(dstDir).catch(() => {});
+    throw e;
+  }
+  logger?.info?.(`为整合包复制独立版本：${sourceVersionId} → ${newId}`);
+  return newId;
+}
+
 /**
  * 从 .mrpack 所在目录递归找同名校验过的本地文件。
  * 用户把整合包和已经下好的 jar 放在一起时，可以跳过重复下载。
@@ -492,7 +557,7 @@ class ModpackManager {
       sourcePack: packEntries.length ? 'pack' : '',
       isolated: Boolean((this.config.get('instanceGameDirs') || {})[id]),
       exportedAt: new Date().toISOString(),
-      launcher: 'Aurostrand 1.0.2',
+      launcher: 'Aurostrand 1.0.3',
     };
     await fsp.writeFile(path.join(targetDir, 'aurora-full.json'), JSON.stringify(metadata, null, 2), 'utf8');
     progress({ phase: 'done', percent: 100, label: '完整环境导出完成' });
@@ -560,7 +625,7 @@ class ModpackManager {
    * 导入完整环境：把版本/libraries/assets/Java 运行时/实例一次性放回当前位置。
    * 不调用安装器，不下载任何游戏或 Java 文件。
    */
-  async importFull(sourceDir, { onProgress = null } = {}) {
+  async importFull(sourceDir, { onProgress = null, sourceLabel = '' } = {}) {
     const progress = (data) => {
       if (typeof onProgress === 'function') onProgress(data);
     };
@@ -675,6 +740,7 @@ class ModpackManager {
     const name = String(meta.name || versionId);
     const instanceDir = this.uniqueInstanceDir(name);
     let sourcePack = '';
+    let instanceVersionId = versionId;
     try {
       await fsp.cp(instanceSrc, instanceDir, { recursive: true, force: true });
       const packFrom = path.join(source, 'pack');
@@ -705,6 +771,19 @@ class ModpackManager {
         sourcePack = await findPack(path.join(instanceDir, 'pack'));
       }
 
+      // 每个整合包使用自己的版本条目：复制一份基础版本（含 JSON/独立版 jar），
+      // 这样版本列表里一个版本就对应一个整合包，不用再共用版本并反复点「使用」。
+      try {
+        instanceVersionId = await forkVersionForInstance({
+          gameDir: baseGameDir,
+          sourceVersionId: versionId,
+          label: versionLabelFromFile(sourceLabel || name, name),
+          logger: this.logger,
+        });
+      } catch (e) {
+        this.logger.warn(`自动复制独立版本失败，继续共用 ${versionId}：${e.message}`);
+      }
+
       const metaFile = path.join(instanceDir, '.aurora-pack.json');
       const old = await readJson(metaFile, null);
       const packMeta = {
@@ -713,7 +792,7 @@ class ModpackManager {
         minecraft: meta.minecraft || (old && old.minecraft) || '',
         loader: meta.loader || (old && old.loader) || '',
         loaderVersion: meta.loaderVersion || (old && old.loaderVersion) || '',
-        versionId,
+        versionId: instanceVersionId,
         importedAt: new Date().toISOString(),
         importedFromFull: true,
         sourcePack,
@@ -724,13 +803,13 @@ class ModpackManager {
       await restoreShared();
       throw e;
     }
-    setInstance(this.config, versionId, instanceDir);
+    setInstance(this.config, instanceVersionId, instanceDir);
     await dropSharedBackup();
     progress({ phase: 'done', percent: 100, label: '完整环境导入完成' });
-    this.logger.info(`导入完整环境：${name} -> ${instanceDir}（${versionId}）`);
+    this.logger.info(`导入完整环境：${name} -> ${instanceDir}（${instanceVersionId}）`);
     return {
       name,
-      versionId,
+      versionId: instanceVersionId,
       instanceDir,
       minecraft: meta.minecraft || '',
       loader: meta.loader || '',
@@ -752,6 +831,7 @@ class ModpackManager {
       const root = await findFullRoot(tempDir);
       if (!root) throw new Error('压缩包里缺少 aurora-full.json，不是完整整合包');
       const result = await this.importFull(root, {
+        sourceLabel: path.basename(archive),
         onProgress: (p) =>
           progress({
             ...p,
@@ -923,6 +1003,19 @@ class ModpackManager {
         this.logger.warn(`复制原整合包文件失败：${e.message}`);
       }
 
+      // 每个整合包复制自己的版本条目，切换整合包只需在版本列表选对应版本，不必再点「使用」。
+      let instanceVersionId = versionId;
+      try {
+        instanceVersionId = await forkVersionForInstance({
+          gameDir: path.join(this.config.get('gameDir')),
+          sourceVersionId: versionId,
+          label: versionLabelFromFile(file, meta.name),
+          logger: this.logger,
+        });
+      } catch (e) {
+        this.logger.warn(`自动复制独立版本失败，继续共用 ${versionId}：${e.message}`);
+      }
+
       await fsp.writeFile(
         path.join(instanceDir, '.aurora-pack.json'),
         JSON.stringify(
@@ -931,7 +1024,7 @@ class ModpackManager {
             minecraft: meta.minecraft,
             loader: meta.loader,
             loaderVersion: meta.loaderVersion,
-            versionId,
+            versionId: instanceVersionId,
             files: files.length,
             localReused,
             failed,
@@ -947,12 +1040,12 @@ class ModpackManager {
 
       // 全部文件落盘成功后才切换隔离映射；失败时旧版本/旧实例的映射保持不变，
       // 不会出现“导入失败一次，原来能玩的实例入口也没了”。
-      setInstance(this.config, versionId, instanceDir);
+      setInstance(this.config, instanceVersionId, instanceDir);
       progress({ phase: 'done', percent: 100, label: `整合包 ${meta.name} 导入完成` });
-      this.logger.info(`整合包导入完成：${meta.name} -> ${instanceDir}（${versionId}）`);
+      this.logger.info(`整合包导入完成：${meta.name} -> ${instanceDir}（${instanceVersionId}）`);
       return {
         name: meta.name,
-        versionId,
+        versionId: instanceVersionId,
         instanceDir,
         files: files.length,
         localReused,
@@ -968,4 +1061,12 @@ class ModpackManager {
   }
 }
 
-module.exports = { ModpackManager, parseIndex, normalizeRelPath, slugify };
+module.exports = {
+  ModpackManager,
+  parseIndex,
+  normalizeRelPath,
+  slugify,
+  versionLabelFromFile,
+  sanitizeVersionIdInput,
+  forkVersionForInstance,
+};

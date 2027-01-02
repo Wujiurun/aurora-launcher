@@ -74,7 +74,7 @@ export function renderAbout(ctx) {
       <div class="about-text">
         <h2>Aurostrand <span class="hint">把世界，点亮。</span></h2>
         <div class="about-meta">
-          <span class="badge">版本 ${esc(info.version || '1.0.2')}</span>
+          <span class="badge">版本 ${esc(info.version || '1.0.3')}</span>
           <span class="badge">Electron ${esc(String(info.electron || '').split('.')[0] || '-')}</span>
           <span class="badge">Node ${esc(String(info.node || '').split('.')[0] || '-')}</span>
           <span class="badge">Chromium ${esc(String(info.chrome || '').split('.')[0] || '-')}</span>

@@ -136,7 +136,7 @@ function buildLaunchArgs({
     version_type: resolved.type || 'release',
     natives_directory: nativesDir,
     launcher_name: 'Aurostrand',
-    launcher_version: app?.getVersion ? app.getVersion() : '1.0.2',
+    launcher_version: app?.getVersion ? app.getVersion() : '1.0.3',
     classpath,
     classpath_separator: path.delimiter,
     library_directory: librariesDir,

@@ -39,7 +39,7 @@ This is an independent project, not affiliated with or endorsed by PCL2, HMCL, M
 平台差异集中在 `src/main/platform.js`，其余模块只调它。Linux 上的具体改动、跑法与实测记录见
 [docs/LINUX.md](docs/LINUX.md)。
 
-Linux 产物（本轮在 Kali 上出的）：`release/Aurostrand-1.0.2.AppImage`、`release/aurostrand_1.0.2_amd64.deb`。
+Linux 产物（本轮在 Kali 上出的）：`release/Aurostrand-1.0.3.AppImage`、`release/aurostrand_1.0.3_amd64.deb`。
 
 ## 虚拟局域网（EasyTier）
 
@@ -58,7 +58,7 @@ Linux 产物（本轮在 Kali 上出的）：`release/Aurostrand-1.0.2.AppImage`
 | 游戏日志 | 实时抓取 stdout/stderr 并格式化显示，退出时给出崩溃原因提示 |
 | Mod 管理 | 从 Modrinth 搜索、按版本与加载器过滤后一键安装；本地 Mod 列表可启用/禁用/删除；**检查更新**（用 jar 的 sha1 在 Modrinth 反查来源，支持单个/全部更新） |
 | 资源包 / 光影 | 扫描 `resourcepacks` / `shaderpacks`，`.zip` 一键安装（重名自动加后缀）、删除到回收站、打开文件夹；**可在线搜索 Modrinth 并直接安装**；资源包在游戏内启用，光影配 Iris/OptiFine |
-| 整合包 / 版本隔离 | 导入 Modrinth `.mrpack`：自动装好对应 Minecraft + 加载器，mods/配置进 `<数据根>/instances/<名字>`，不污染其他版本；同目录下已经下好的同名 mod/光影校验后直接复用，不重复下载；也支持「完整整合包 .zip」一键离线导出/导入（包含实例、版本、libraries、assets 和 Java 运行时） |
+| 整合包 / 版本隔离 | 导入 Modrinth `.mrpack`：自动装好对应 Minecraft + 加载器，**并给这个整合包复制一份独立版本条目**（版本列表里一个版本对应一个整合包，切换不用再点「使用」）；mods/配置进 `<数据根>/instances/<名字>`，不污染其他版本；同目录下已经下好的同名 mod/光影校验后直接复用，不重复下载；也支持「完整整合包 .zip」一键离线导出/导入（包含实例、版本、libraries、assets 和 Java 运行时） |
 | 实例导入 / 导出 | 选一个别的启动器的 `.minecraft`（HMCL / PCL2 / 官方 / MultiMC），复制版本、Mod、资源包、光影；也可以把当前实例导出成 zip 发给别人；Mod 管理里还能导出「完整整合包」离线环境 |
 | 下载可视化 | aria2 风格的分块进度矩阵 + 实时吞吐波形：真实字节流驱动的速度/剩余时间/并发数，左下角常驻浮层；顶栏信号条实时显示 Mojang / Modrinth / BMCLAPI 的握手延迟，下载时直接显示实时速度 |
 | 存档 | 列出存档、从文件夹或 zip 导入、导出为 zip、打开存档目录 |
@@ -114,7 +114,7 @@ npm test         # 单元测试（node:test，130 个用例）
 
 ```powershell
 npm run dist            # 安装包（推荐发给别人）：release/Aurostrand-Setup-1.0.1.exe
-npm run dist:portable   # 便携单文件：release/Aurostrand-1.0.2-portable.exe
+npm run dist:portable   # 便携单文件：release/Aurostrand-1.0.3-portable.exe
 npm run dist:all        # 两个都打
 npm run pack            # 只解包不压缩，release/win-unpacked/，调试用
 ```
@@ -123,7 +123,7 @@ npm run pack            # 只解包不压缩，release/win-unpacked/，调试用
   安装目录**默认优先非 C 盘**（D: / E: / F: 里第一个固定盘），也可以自己改；升级安装沿用原目录。
 - **便携版**：单文件，双击直接跑，不安装、不写注册表。
 - **Windows on ARM**：`electron-builder --config build/builder-arm64.json` 产出
-  `release-arm64/Aurostrand-1.0.2-portable-arm64.exe`（需把 build/builder-arm64.json 里的版本一起改）。内层应用是 ARM64
+  `release-arm64/Aurostrand-1.0.3-portable-arm64.exe`（需把 build/builder-arm64.json 里的版本一起改）。内层应用是 ARM64
   （PE machine = 0xAA64，已核对），外壳仍是 x86 自解压桩，在 Windows 11 Arm 上由系统 x86 模拟启动后再拉起原生 ARM64 进程。
   依赖只有 `ws` 与 `adm-zip`，都是纯 JS，没有需要重编的原生模块。
 
