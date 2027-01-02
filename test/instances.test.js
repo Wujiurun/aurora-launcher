@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const path = require('path');
 const os = require('os');
-const abs = (name) => path.resolve(os.tmpdir(), 'aurora-inst', name);
+const abs = (name) => path.resolve(os.tmpdir(), 'aurostrand-inst', name);
 const { resolveGameDir, isIsolated, slugify, instancePath } = require('../src/main/launcher/instances');
 
 function fakeConfig(data) {

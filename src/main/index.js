@@ -4,7 +4,14 @@ const fs = require('fs');
 const path = require('path');
 const { app, session, Menu, dialog } = require('electron');
 const logger = require('./logger');
-const { ensureBaseDirs, migrateLegacyConfig, RENDERER_DIR } = require('./paths');
+const {
+  ensureBaseDirs,
+  migrateLegacyConfig,
+  RENDERER_DIR,
+  DATA_MIGRATION,
+  BRAND_MIGRATION,
+  BASE_DIR,
+} = require('./paths');
 const { startStaticServer } = require('./static-server');
 const { createServices } = require('./services');
 const { WindowManager } = require('./windows');
@@ -12,11 +19,15 @@ const { IpcController } = require('./ipc');
 const terracotta = require('./launcher/terracotta');
 
 // 只有 Windows 用它做任务栏分组/通知归属；其它平台调用没有意义
-if (process.platform === 'win32') app.setAppUserModelId('cn.aurora.mclauncher');
+if (process.platform === 'win32') app.setAppUserModelId('dev.aurostrand.launcher');
 
 // 无 GPU / 显卡驱动有问题的机器（虚拟机、远程桌面、老显卡）：
 // 让 Chromium 用软件渲染，避免「GPU process isn't usable」直接崩掉。
-if (process.env.AURORA_DISABLE_GPU === '1' || process.argv.includes('--disable-gpu')) {
+if (
+  process.env.AUROSTRAND_DISABLE_GPU === '1' ||
+  process.env.AURORA_DISABLE_GPU === '1' ||
+  process.argv.includes('--disable-gpu')
+) {
   app.disableHardwareAcceleration();
 }
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
@@ -53,6 +64,20 @@ if (!gotLock) {
   app.whenReady().then(async () => {
     migrateLegacyConfig();
     ensureBaseDirs();
+    if (DATA_MIGRATION?.moved?.length || DATA_MIGRATION?.copied?.length) {
+      logger.info(
+        `已把旧安装目录里的数据迁移到安全位置：${DATA_MIGRATION.from} → ${DATA_MIGRATION.to}（${[
+          ...(DATA_MIGRATION.moved || []),
+          ...(DATA_MIGRATION.copied || []),
+        ].join(', ')}）`
+      );
+    } else if (DATA_MIGRATION?.fallback) {
+      logger.warn(`旧安装目录数据迁移失败，本次继续使用旧目录：${DATA_MIGRATION.from}`);
+    }
+    if (BRAND_MIGRATION?.from) {
+      logger.info(`已把旧品牌数据迁到新目录：${BRAND_MIGRATION.from} → ${BRAND_MIGRATION.to}`);
+    }
+    logger.info(`数据根：${BASE_DIR}`);
     Menu.setApplicationMenu(null);
     session.defaultSession.setPermissionRequestHandler((wc, permission, callback) => {
       callback(permission === 'media' || permission === 'audioCapture');
@@ -92,8 +117,8 @@ if (!gotLock) {
       const originalCreateVoice = windows.createVoiceWindow.bind(windows);
       windows.createVoiceWindow = (params = {}) => {
         const win = originalCreateVoice(params);
-        if (win && !win.__auroraVoiceHooked) {
-          win.__auroraVoiceHooked = true;
+        if (win && !win.__aurostrandVoiceHooked) {
+          win.__aurostrandVoiceHooked = true;
           win.webContents.on('console-message', (event, level, message, line, sourceId) => {
             if (level >= 2) logger.warn(`[voice] ${message} (${sourceId}:${line})`);
           });
@@ -106,7 +131,7 @@ if (!gotLock) {
       await maybeScreenshot(main, windows);
     } catch (e) {
       logger.error(`启动失败：${e.stack || e.message}`);
-      dialog.showErrorBox('极光启动器启动失败', e.message);
+      dialog.showErrorBox('Aurostrand 启动失败', e.message);
       app.quit();
     }
   });
@@ -160,7 +185,7 @@ async function maybeScreenshot(win, windows) {
   // 截图用：显示下载任务浮层（仅 --demo-download 时）
   if (process.argv.includes('--demo-download')) {
     try {
-      await win.webContents.executeJavaScript('window.__auroraDemoDownload && window.__auroraDemoDownload()');
+      await win.webContents.executeJavaScript('window.__aurostrandDemoDownload && window.__aurostrandDemoDownload()');
       await new Promise((r) => setTimeout(r, 500));
     } catch (e) {
       logger.warn(`下载浮层演示失败：${e.message}`);
@@ -169,7 +194,7 @@ async function maybeScreenshot(win, windows) {
   if (process.argv.includes('--debug-saves')) {
     try {
       const result = await win.webContents.executeJavaScript(
-        `(async () => { try { return { ok: true, data: await window.aurora.saves.list() }; } catch (e) { return { ok: false, error: String(e && e.stack || e) }; } })()`
+        `(async () => { try { return { ok: true, data: await window.aurostrand.saves.list() }; } catch (e) { return { ok: false, error: String(e && e.stack || e) }; } })()`
       );
       logger.info(`调试 saves.list：${JSON.stringify(result)}`);
     } catch (e) {

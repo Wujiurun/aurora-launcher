@@ -115,7 +115,7 @@ src/main/windows.js                 Deck 主窗 + 面板窗口管理
 
 ## 截图怎么来的（没有 Windows 也能看）
 
-Kali 上跑不了 Windows 版 Electron，所以用一个假 `window.aurora` 喂数据、headless Chromium 截图：
+Kali 上跑不了 Windows 版 Electron，所以用一个假 `window.aurostrand` 喂数据、headless Chromium 截图：
 
 ```bash
 bash tools/preview/shoot.sh              # 全套：home search settings easytier panel-status panel-logs panel-app

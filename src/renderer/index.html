@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="dark" />
-    <title>极光启动器</title>
+    <title>Aurostrand</title>
     <link rel="stylesheet" href="./css/base.css" />
     <link rel="stylesheet" href="./css/app.css" />
   </head>
@@ -54,7 +54,7 @@
       <symbol id="i-send" viewBox="0 0 24 24"><path d="m3 11 18-8-8 18-2.5-7.5L3 11Z"/><path d="M21 3 10.5 13.5"/></symbol>
     </svg>
 
-    <div class="bg-aurora" aria-hidden="true">
+    <div class="bg-aurostrand" aria-hidden="true">
       <div class="blob blob-a"></div>
       <div class="blob blob-b"></div>
       <div class="grid-fade"></div>
@@ -78,8 +78,8 @@
             </svg>
           </div>
           <div class="brand-text">
-            <strong>极光启动器</strong>
-            <span>AURORA LAUNCHER</span>
+            <strong>Aurostrand</strong>
+            <span>AUROSTRAND</span>
           </div>
         </div>
 
@@ -102,7 +102,7 @@
           <button class="nav-item" data-route="settings"><span class="nav-ico"><svg class="icon"><use href="#i-settings"></use></svg></span><span>设置</span></button>
           <button class="nav-item" data-route="about"><span class="nav-ico"><svg class="icon"><use href="#i-shield"></use></svg></span><span>关于</span></button>
           <div class="user-card" id="user-card" title="账号与设置"></div>
-          <div class="version-line">Aurora <span id="side-version">1.0.0</span> · 经典界面</div>
+          <div class="version-line">Aurostrand <span id="side-version">1.0.1</span> · 经典界面</div>
         </div>
       </aside>
 
@@ -142,10 +142,14 @@
     <div id="install-dock" class="install-dock" hidden>
       <div class="install-dock-head">
         <div class="install-dock-title"><span class="spinner"></span><span id="install-title">准备下载…</span></div>
-        <span id="install-percent">0%</span>
+        <div class="install-dock-actions">
+          <span id="install-percent">0%</span>
+          <button class="install-cancel" id="install-cancel" title="取消当前任务" hidden>取消</button>
+        </div>
       </div>
       <div class="progress-track"><div class="progress-fill" id="install-fill"></div></div>
       <div class="install-dock-sub" id="install-sub"></div>
+      <pre class="install-dock-detail" id="install-detail" hidden></pre>
     </div>
 
     <div id="dl-panel" class="dl-panel" hidden>
@@ -178,6 +182,7 @@
         <span id="dl-conn">并发 0</span>
         <span id="dl-speed">0 B/s</span>
       </div>
+      <pre class="dl-detail" id="dl-detail" hidden></pre>
     </div>
 
     <div id="toast-root" class="toast-root"></div>

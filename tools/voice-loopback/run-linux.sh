@@ -14,7 +14,7 @@ if [ ! -x "$ELECTRON" ]; then
   exit 1
 fi
 
-export AURORA_DISABLE_GPU=1
+export AUROSTRAND_DISABLE_GPU=1
 export ELECTRON_DISABLE_SECURITY_WARNINGS=1
 LOG_DIR="reports"
 mkdir -p "$LOG_DIR"

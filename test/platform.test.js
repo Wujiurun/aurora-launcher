@@ -22,10 +22,10 @@ test('配置/数据目录按平台分开，且尊重 XDG 环境变量', () => {
     const cfg = platform.configHome();
     const data = platform.dataHome();
     if (platform.isWin) {
-      assert.ok(/AuroraLauncher$/.test(cfg), cfg);
+      assert.ok(/Aurostrand$/.test(cfg), cfg);
     } else {
-      assert.strictEqual(cfg, '/tmp/xdg-cfg-test/aurora-launcher');
-      assert.strictEqual(data, '/tmp/xdg-data-test/aurora-launcher');
+      assert.strictEqual(cfg, '/tmp/xdg-cfg-test/aurostrand');
+      assert.strictEqual(data, '/tmp/xdg-data-test/aurostrand');
     }
   } finally {
     if (oldCfg === undefined) delete process.env.XDG_CONFIG_HOME;
@@ -105,7 +105,7 @@ test('组网客户端路径按平台给（Linux 找 /usr/bin/tailscale）', () =
 test('跨平台配置迁移：Windows 路径不会长出 /TASK/12/D:\\ 这种鬼路径', () => {
   if (platform.isWin) return; // 只在非 Windows 上验证迁移
   const { ConfigStore } = require(path.join(__dirname, '..', 'src', 'main', 'config.js'));
-  const file = path.join(os.tmpdir(), `aurora-cfg-${process.pid}-${Date.now()}.json`);
+  const file = path.join(os.tmpdir(), `aurostrand-cfg-${process.pid}-${Date.now()}.json`);
   fs.writeFileSync(
     file,
     JSON.stringify({

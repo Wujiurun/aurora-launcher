@@ -10,7 +10,7 @@ const { GameLauncher } = require('./launcher/launch');
 const { ModManager } = require('./launcher/mods');
 const { AssetManager } = require('./launcher/assets');
 const { ModpackManager } = require('./launcher/modpacks');
-const { BASE_DIR } = require('./paths');
+const { BASE_DIR, INSTANCES_DIR, DATA_DIR } = require('./paths');
 const { SaveManager } = require('./launcher/saves');
 const { LanScanner } = require('./launcher/lan');
 const { ServerManager } = require('./launcher/server');
@@ -36,7 +36,7 @@ function createServices() {
   const launcher = new GameLauncher({ config, logger, versions, installer, java });
   const mods = new ModManager({ config, logger, shell });
   const assets = new AssetManager({ config, logger, shell });
-  const modpacks = new ModpackManager({ config, logger, shell, installer, dataRoot: BASE_DIR });
+  const modpacks = new ModpackManager({ config, logger, shell, installer, dataRoot: BASE_DIR, instancesDir: INSTANCES_DIR, dataDir: DATA_DIR });
   const saves = new SaveManager({ config, logger, shell });
   const lan = new LanScanner({ logger });
   const servers = new ServerManager({ config, logger, versions, java });

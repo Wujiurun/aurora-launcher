@@ -120,7 +120,7 @@ test('classpath includes jar and dedupes', () => {
       { name: 'a:b:2', downloads: { artifact: { path: 'a/b/1/b-1.jar' } } },
     ],
   };
-  const libs = path.join(os.tmpdir(), 'aurora-libs');
+  const libs = path.join(os.tmpdir(), 'aurostrand-libs');
   assert.equal(
     buildClasspath(resolved, libs),
     [path.join(libs, 'a', 'b', '1', 'b-1.jar'), 'client.jar'].join(path.delimiter)
@@ -138,7 +138,7 @@ test('FML/Forge 启动时不再把继承的原版客户端 jar 加进 classpath'
     ],
     arguments: { jvm: ['-DignoreList=bootstraplauncher,forge-', '-DlibraryDirectory=${library_directory}'] },
   };
-  const libs = path.join(os.tmpdir(), 'aurora-forge-libs');
+  const libs = path.join(os.tmpdir(), 'aurostrand-forge-libs');
   const cp = buildClasspath(resolved, libs).split(path.delimiter);
   assert.ok(cp.some((p) => p.endsWith('fmlloader-1.20.1-47.4.13.jar')));
   assert.ok(cp.some((p) => p.endsWith('client-1.20.1-srg.jar')));

@@ -1,4 +1,4 @@
-export const api = window.aurora;
+export const api = window.aurostrand;
 
 export function esc(value) {
   return String(value ?? '')

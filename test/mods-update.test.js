@@ -32,7 +32,7 @@ test('隔离版本读写自己的 mods 目录，不碰全局', async () => {
   const os = require('os');
   const fs = require('fs');
   const path = require('path');
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-mods-instance-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'aurostrand-mods-instance-'));
   const gameDir = path.join(root, 'game');
   const instance = path.join(root, 'instances', 'pack');
   fs.mkdirSync(gameDir, { recursive: true });

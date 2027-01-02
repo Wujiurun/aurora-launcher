@@ -19,15 +19,25 @@ const fs = require('fs');
 const path = require('path');
 const platform = require('../platform');
 
-const RULE_PREFIX = 'Aurora Launcher server';
+const RULE_PREFIX = 'Aurostrand server';
 // 局域网发现是 UDP 4445：不单独放行的话，别人发给你的联机广播会被静默丢弃，
 // 表现就是「明明开着联机，对方永远扫不到」，而且没有任何报错。
-const DISCOVERY_RULE_PREFIX = 'Aurora Launcher discovery';
+const DISCOVERY_RULE_PREFIX = 'Aurostrand discovery';
+// 改名前的规则名：老用户机上可能还留着，查询/关闭时一并认，避免新版本把“已放行”看成没放行。
+const LEGACY_RULE_PREFIX = 'Aurora Launcher server';
+const LEGACY_DISCOVERY_RULE_PREFIX = 'Aurora Launcher discovery';
 const DISCOVERY_PORT = 4445;
 const PROTOCOLS = new Set(['TCP', 'UDP']);
 
 function ruleName(port, prefix = RULE_PREFIX) {
   return `${prefix} ${normalizePort(port)}`;
+}
+
+/** 新前缀 → 旧前缀的对应关系；只认这两对，其它自定义前缀不猜。 */
+function legacyPrefixFor(prefix) {
+  if (prefix === RULE_PREFIX) return LEGACY_RULE_PREFIX;
+  if (prefix === DISCOVERY_RULE_PREFIX) return LEGACY_DISCOVERY_RULE_PREFIX;
+  return '';
 }
 
 function normalizePort(port) {
@@ -299,9 +309,9 @@ function psQuote(value) {
  *
  * 这一步必须自己做 —— Start-Process -ArgumentList 接收字符串数组时，
  * 只是用空格把元素拼起来，**不会**给含空格的元素补引号。我们的规则名
- * 形如 `name=Aurora Launcher discovery 4445`，不引用就会在空格处断成
- * 三个裸参数：netsh 只吃到 `name=Aurora`，剩下的被丢掉，规则照样建成功
- * （退出码 0）但名字是「Aurora」，随后按全名回查当然查不到。
+ * 形如 `name=Aurostrand discovery 4445`，不引用就会在空格处断成
+ * 三个裸参数：netsh 只吃到 `name=Aurostrand`，剩下的被丢掉，规则照样建成功
+ * （退出码 0）但名字是「Aurostrand」，随后按全名回查当然查不到。
  */
 function winQuoteArg(value) {
   const s = String(value);
@@ -363,6 +373,13 @@ async function openPort(port, { protocol = 'TCP', prefix = RULE_PREFIX } = {}) {
     }
     const now = await queryLinuxRule(p, { prefix, protocol: proto });
     if (now.exists) return { allowed: true, changed: false, needsAdmin: false, supported: true, message: `端口 ${p} 已经放行过了` };
+    const legacy = legacyPrefixFor(prefix);
+    if (legacy) {
+      const old = await queryLinuxRule(p, { prefix: legacy, protocol: proto });
+      if (old.exists) {
+        return { allowed: true, changed: false, needsAdmin: false, supported: true, message: `端口 ${p} 已经放行过了` };
+      }
+    }
     const result = await linuxApply(backend, 'add', p, { protocol: proto });
     if (result.code !== 0) {
       return {
@@ -390,6 +407,13 @@ async function openPort(port, { protocol = 'TCP', prefix = RULE_PREFIX } = {}) {
   const now = await queryRule(p, { prefix });
   if (now.exists) {
     return { allowed: true, changed: false, needsAdmin: false, message: `端口 ${p} 已经放行过了` };
+  }
+  const legacy = legacyPrefixFor(prefix);
+  if (legacy) {
+    const old = await queryRule(p, { prefix: legacy });
+    if (old.exists) {
+      return { allowed: true, changed: false, needsAdmin: false, message: `端口 ${p} 已经放行过了` };
+    }
   }
   const elevated = await isElevated();
   const args = buildAddArgs(p, { protocol: proto, prefix });
@@ -429,27 +453,49 @@ async function closePort(port, { prefix = RULE_PREFIX, protocol = 'TCP' } = {}) 
       return { allowed: false, changed: false, supported: false, message: '没有检测到可管理的防火墙（ufw / firewalld）' };
     }
     const proto = normalizeProtocol(protocol);
-    const now = await queryLinuxRule(p, { prefix, protocol: proto });
+    let now = await queryLinuxRule(p, { prefix, protocol: proto });
+    let usedPrefix = prefix;
+    if (!now.exists) {
+      const legacy = legacyPrefixFor(prefix);
+      if (legacy) {
+        const old = await queryLinuxRule(p, { prefix: legacy, protocol: proto });
+        if (old.exists) {
+          now = old;
+          usedPrefix = legacy;
+        }
+      }
+    }
     if (!now.exists) return { allowed: false, changed: false, supported: true, message: `端口 ${p} 本来就没放行` };
     const result = await linuxApply(backend, 'delete', p, { protocol: proto });
     if (result.code !== 0) {
       return { allowed: true, changed: false, supported: true, message: result.output || '删除规则失败' };
     }
-    recordLinuxState(backend, prefix, p, proto, false);
+    recordLinuxState(backend, usedPrefix, p, proto, false);
     return { allowed: false, changed: true, supported: true, message: `已撤销 ${p} 的放行` };
   }
   if (!platform.isWin) {
     return { allowed: false, changed: false, supported: false, message: '非 Windows 平台不管理防火墙规则' };
   }
-  const now = await queryRule(p, { prefix, protocol });
+  let now = await queryRule(p, { prefix, protocol });
+  let usedPrefix = prefix;
+  if (!now.exists) {
+    const legacy = legacyPrefixFor(prefix);
+    if (legacy) {
+      const old = await queryRule(p, { prefix: legacy, protocol });
+      if (old.exists) {
+        now = old;
+        usedPrefix = legacy;
+      }
+    }
+  }
   if (!now.exists) return { allowed: false, changed: false, message: `端口 ${p} 本来就没放行` };
   const elevated = await isElevated();
-  const args = buildDeleteArgs(p, { prefix });
+  const args = buildDeleteArgs(p, { prefix: usedPrefix });
   const result = elevated ? await runNetsh(args) : await runNetshElevated(args);
   if (!result.ok) {
     return { allowed: true, changed: false, message: result.output || '删除规则失败' };
   }
-  const after = await queryRule(p, { prefix });
+  const after = await queryRule(p, { prefix: usedPrefix });
   return { allowed: after.exists, changed: !after.exists, message: after.exists ? '规则还在' : `已撤销 ${p} 的放行` };
 }
 
@@ -469,7 +515,11 @@ async function discoveryStatus() {
         hint: support.hint,
       };
     }
-    const rule = await queryLinuxRule(DISCOVERY_PORT, { prefix: DISCOVERY_RULE_PREFIX, protocol: 'UDP' });
+    let rule = await queryLinuxRule(DISCOVERY_PORT, { prefix: DISCOVERY_RULE_PREFIX, protocol: 'UDP' });
+    if (!rule.exists) {
+      const old = await queryLinuxRule(DISCOVERY_PORT, { prefix: LEGACY_DISCOVERY_RULE_PREFIX, protocol: 'UDP' });
+      if (old.exists) rule = old;
+    }
     return {
       port: DISCOVERY_PORT,
       protocol: 'UDP',
@@ -493,7 +543,11 @@ async function discoveryStatus() {
       hint: support.hint,
     };
   }
-  const rule = await queryRule(DISCOVERY_PORT, { prefix: DISCOVERY_RULE_PREFIX });
+  let rule = await queryRule(DISCOVERY_PORT, { prefix: DISCOVERY_RULE_PREFIX });
+  if (!rule.exists) {
+    const old = await queryRule(DISCOVERY_PORT, { prefix: LEGACY_DISCOVERY_RULE_PREFIX });
+    if (old.exists) rule = old;
+  }
   return {
     port: DISCOVERY_PORT,
     protocol: 'UDP',
@@ -516,6 +570,8 @@ function closeDiscovery() {
 module.exports = {
   RULE_PREFIX,
   DISCOVERY_RULE_PREFIX,
+  LEGACY_RULE_PREFIX,
+  LEGACY_DISCOVERY_RULE_PREFIX,
   DISCOVERY_PORT,
   ruleName,
   normalizePort,

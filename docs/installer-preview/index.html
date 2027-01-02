@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Aurostrand · 安装界面预览 v2</title>
+<style>
+  :root {
+    --ink: #16271c;
+    --ink-2: #3a4d40;
+    --ink-3: #6e8173;
+    --line: #cfdccf;
+    --green: #4c9a3f;
+    --green-ink: #1f5a25;
+    --card: #ffffff;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    font-family: "Microsoft YaHei", "Noto Sans CJK SC", "PingFang SC", "Segoe UI", sans-serif;
+    background: #0c120e;
+    color: #e6edf3;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 10px; padding: 14px;
+  }
+  .preview-bar {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 12px; color: #8fa39a;
+  }
+  .preview-bar b { color: #bfe3c3; }
+  .preview-bar button {
+    border: 1px solid rgba(255,255,255,.12); cursor: pointer; font: inherit; color: #b9c9be;
+    background: rgba(255,255,255,.05); padding: 3px 10px; border-radius: 4px;
+  }
+  .preview-bar button.on { background: #4c9a3f; border-color: #4c9a3f; color: #fff; }
+
+  /* ---------- 安装器窗口 ---------- */
+  .win {
+    width: 1140px; height: 690px; border-radius: 10px; overflow: hidden;
+    background: var(--card);
+    box-shadow: 0 24px 70px rgba(0,0,0,.55);
+    display: grid; grid-template-rows: 42px 1fr;
+    color: var(--ink);
+  }
+  .titlebar {
+    display: flex; align-items: center; gap: 9px; padding: 0 12px;
+    background: #eef3ed; border-bottom: 1px solid var(--line);
+    user-select: none;
+  }
+  .titlebar img { width: 20px; height: 20px; border-radius: 4px; }
+  .titlebar .tt { font-size: 13px; font-weight: 700; color: var(--ink-2); }
+  .titlebar .tt span { color: var(--ink-3); font-weight: 400; margin-left: 6px; }
+  .titlebar .grow { flex: 1; }
+  .titlebar .tb-btn { width: 30px; height: 24px; display: grid; place-items: center; border-radius: 3px; color: #5b6f62; font-size: 13px; }
+  .titlebar .tb-close { background: #d64545; color: #fff; }
+
+  .body { display: grid; grid-template-columns: 430px 1fr; min-height: 0; }
+
+  /* ---------- 左：天空 + 草地（像素块风格，少渐变） ---------- */
+  .hero {
+    position: relative; overflow: hidden; color: #16271c;
+    display: flex; flex-direction: column; padding: 26px 30px 18px;
+    background:
+      linear-gradient(#8fc6f2 0%, #b7dcf5 52%, #cfe8f8 60%,
+                      #6fae45 60%, #5f9c3a 100%);
+  }
+  /* 远处像素山 */
+  .ridge { position: absolute; left: 0; right: 0; top: 44%; height: 70px; display: flex; align-items: flex-end; gap: 6px; padding: 0 14px; opacity: .35; }
+  .ridge i { display: block; width: 40px; background: #2f6a48; }
+  .ridge i:nth-child(1){height:24px}.ridge i:nth-child(2){height:44px}.ridge i:nth-child(3){height:30px}
+  .ridge i:nth-child(4){height:56px}.ridge i:nth-child(5){height:36px}.ridge i:nth-child(6){height:48px}
+  .ridge i:nth-child(7){height:28px}.ridge i:nth-child(8){height:38px}
+  /* 像素草方块（CSS 方块堆叠） */
+  .blocks { position: absolute; right: 26px; bottom: 58px; width: 150px; height: 96px; }
+  .blocks b { position: absolute; display: block; }
+  .blocks .dirt { background:
+      repeating-linear-gradient(90deg, #8a5a31 0 12px, #7a4d29 12px 24px) 0 0 / 100% 100%,
+      #7a4d29; }
+  .blocks .dirt::after { content: ""; position: absolute; inset: 0;
+      background-image:
+        radial-gradient(circle, #6b4222 1.5px, transparent 1.8px),
+        radial-gradient(circle, #9a683c 1.5px, transparent 1.8px);
+      background-size: 24px 24px, 24px 24px;
+      background-position: 6px 8px, 16px 18px; }
+  .blocks .dirt { position: absolute; }
+  .blocks .b1 { left: 0; top: 26px; width: 72px; height: 72px; }
+  .blocks .b2 { left: 72px; top: 0; width: 48px; height: 48px; }
+  .blocks .b3 { left: 78px; top: 48px; width: 48px; height: 48px; }
+  .blocks b::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 12px; background: #5c9c3f; box-shadow: inset 0 -4px 0 #4c8433; }
+
+  .hero-top { position: relative; z-index: 2; display: flex; align-items: center; gap: 12px; }
+  .hero-top img { width: 52px; height: 52px; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,.2); }
+  .brand h1 { margin: 0; font-size: 24px; letter-spacing: 1px; }
+  .brand .en { font-size: 10.5px; letter-spacing: 2.6px; opacity: .75; margin-top: 3px; }
+
+  .hero-mid { position: relative; z-index: 2; margin-top: 30px; }
+  .hero-mid .lead { font-size: 26px; font-weight: 800; letter-spacing: .5px; }
+  .hero-mid p { margin: 8px 0 0; font-size: 12.5px; line-height: 1.7; opacity: .85; max-width: 320px; }
+  .hero-list { margin: 14px 0 0; padding: 0; list-style: none; font-size: 12px; line-height: 1.9; opacity: .9; }
+  .hero-list li::before { content: "▪ "; color: #2f6a2a; }
+
+  .hero-foot { position: relative; z-index: 2; margin-top: auto; font-size: 11.5px; line-height: 1.6; color: #18301f; }
+  .hero-foot .ver { opacity: .75; }
+
+  /* ---------- 右：步骤内容 ---------- */
+  .content { padding: 30px 38px 22px; display: flex; flex-direction: column; min-height: 0; background: #fff; }
+  .step { display: none; flex: 1; flex-direction: column; min-height: 0; }
+  .step.on { display: flex; }
+  .step-tag { font-size: 12px; color: var(--green-ink); font-weight: 700; }
+  h2 { margin: 8px 0 6px; font-size: 23px; color: var(--ink); }
+  .sub { margin: 0 0 16px; color: var(--ink-3); font-size: 13px; line-height: 1.6; }
+
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-size: 12.5px; color: var(--ink-2); font-weight: 700; margin-bottom: 6px; }
+  .path-row { display: flex; gap: 8px; }
+  .input {
+    flex: 1; height: 38px; border: 1px solid var(--line); border-radius: 6px; padding: 0 11px;
+    font-size: 13px; color: var(--ink); background: #fbfdfb; outline: none; font-family: inherit;
+  }
+  .input:focus { border-color: #78b86a; }
+  .btn {
+    height: 38px; padding: 0 14px; border-radius: 6px; border: 1px solid #bfd0c0;
+    background: #fff; color: var(--ink-2); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap;
+  }
+  .btn:hover { background: #f4f9f4; }
+  .btn.primary { background: var(--green); color: #fff; border-color: #3d8132; box-shadow: 0 2px 0 #3d8132; }
+  .btn.primary:hover { background: #57aa48; }
+  .btn:disabled { opacity: .5; cursor: default; box-shadow: none; }
+  .btn.ghost { border-color: transparent; background: transparent; color: var(--ink-3); }
+
+  .disk { font-size: 12px; color: var(--ink-3); margin: -4px 0 12px; }
+  .note { display: flex; gap: 9px; padding: 10px 12px; border-radius: 6px; font-size: 12.5px; line-height: 1.6; background: #f2f8f2; border: 1px solid #d3e7d4; color: #24592c; }
+  .note .ico { flex: none; width: 17px; height: 17px; border-radius: 50%; background: #4c9a3f; color: #fff; display: grid; place-items: center; font-size: 11px; font-weight: 700; margin-top: 1px; }
+
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+  .dircard { border: 1px solid var(--line); border-radius: 6px; padding: 10px 11px 9px; background: #fbfdfb; }
+  .dircard .dc-head { display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 700; color: var(--ink-2); margin-bottom: 2px; }
+  .dircard .dc-ico { width: 20px; height: 20px; border-radius: 4px; display: grid; place-items: center; color: #fff; font-size: 10.5px; font-weight: 700; }
+  .dircard .dc-hint { font-size: 11.5px; color: var(--ink-3); margin-bottom: 6px; }
+  .dircard .input { height: 32px; font-size: 12px; width: 100%; background: #fff; }
+
+  .steps-foot { margin-top: auto; padding-top: 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .steps-foot .right { display: flex; align-items: center; gap: 8px; }
+  .stepper { display: flex; gap: 5px; }
+  .stepper i { display: block; width: 7px; height: 7px; background: #dbe7dd; }
+  .stepper i.on { background: var(--green); }
+
+  .prog-head { display: flex; align-items: baseline; justify-content: space-between; margin-top: 2px; }
+  .prog-pct { font-size: 28px; font-weight: 800; color: var(--green-ink); }
+  .prog-size { font-size: 12.5px; color: var(--ink-3); }
+  .prog { height: 14px; border-radius: 3px; background: #e8f1ea; overflow: hidden; margin: 8px 0 14px; border: 1px solid #cfe2d3; }
+  .prog i { display: block; height: 100%; width: 68%; background: #58b04a; }
+  .phases { list-style: none; padding: 0; margin: 0 0 10px; display: grid; gap: 5px; }
+  .phases li { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ink-3); }
+  .phases li.done { color: var(--ink-2); }
+  .phases li .dot { width: 15px; height: 15px; border-radius: 2px; border: 1px solid var(--line); display: grid; place-items: center; font-size: 10px; color: transparent; flex: none; }
+  .phases li.done .dot { background: #4c9a3f; border-color: #4c9a3f; color: #fff; }
+  .phases li.now { color: var(--ink); font-weight: 700; }
+  .phases li.now .dot { border-color: #58b04a; }
+  .log { background: #12201a; color: #a6d8ab; border-radius: 4px; padding: 10px 12px; font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 11.5px; line-height: 1.6; height: 90px; overflow: hidden; }
+  .log .t { color: #5d8d66; }
+
+  .done-wrap { align-items: center; text-align: center; justify-content: center; }
+  .done-check { width: 64px; height: 64px; border-radius: 50%; background: #eaf6ea; border: 2px solid #8fd093; display: grid; place-items: center; margin: 0 auto 12px; }
+  .done-check .tick { width: 28px; height: 15px; border-left: 4px solid #4c9a3f; border-bottom: 4px solid #4c9a3f; transform: rotate(-45deg) translate(2px, -3px); }
+  .done-wrap h2 { margin: 2px 0 6px; }
+  .done-wrap .sub { margin-bottom: 14px; }
+  .launch-opt { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); background: #f6faf7; border: 1px solid var(--line); padding: 8px 13px; border-radius: 6px; }
+  .launch-opt input { accent-color: #4c9a3f; }
+</style>
+</head>
+<body>
+  <div class="preview-bar" id="previewBar">
+    <b>设计预览 v2</b>
+    <button data-go="1" class="on">1 安装位置</button>
+    <button data-go="2">2 数据位置</button>
+    <button data-go="3">3 安装中</button>
+    <button data-go="4">4 完成</button>
+  </div>
+
+  <div class="win" role="dialog">
+    <div class="titlebar">
+      <img src="icon.png" alt="" />
+      <div class="tt">Aurostrand<span>· 安装程序 v1.0.1</span></div>
+      <div class="grow"></div>
+      <div class="tb-btn">—</div>
+      <div class="tb-btn">▢</div>
+      <div class="tb-btn tb-close">✕</div>
+    </div>
+
+    <div class="body">
+      <div class="hero">
+        <div class="ridge"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="blocks"><b class="dirt b2"></b><b class="dirt b1"></b><b class="dirt b3"></b></div>
+
+        <div class="hero-top">
+          <img src="icon.png" alt="Aurostrand" />
+          <div class="brand">
+            <h1>Aurostrand</h1>
+            <div class="en">AUROSTRAND</div>
+          </div>
+        </div>
+
+        <div class="hero-mid">
+          <div class="lead">打开就能玩。</div>
+          <p>版本、Mod、存档、资源包都在一处；联机、语音也有。</p>
+          <ul class="hero-list">
+            <li>整合包 / Mod 管理</li>
+            <li>局域网 · 陶瓦联机</li>
+            <li>语音窗口</li>
+          </ul>
+        </div>
+
+        <div class="hero-foot">
+          <div>PCL2 停止更新之后，我们接着做了下去——它的精神续作，与原作者无关。</div>
+          <div class="ver" style="margin-top:6px">v1.0.1 · GPL-3.0-only · Windows / Linux</div>
+        </div>
+      </div>
+
+      <div class="content">
+        <section class="step on" data-step="1">
+          <div class="step-tag">第 1 步 / 共 4 步</div>
+          <h2>选择安装位置</h2>
+          <p class="sub">程序装在这里，之后从桌面快捷方式打开。</p>
+
+          <div class="field">
+            <label>安装目录</label>
+            <div class="path-row">
+              <input class="input" value="D:\Program Files\Aurostrand" spellcheck="false" />
+              <button class="btn">浏览…</button>
+            </div>
+          </div>
+          <div class="disk">D 盘：可用 312 GB / 共 1.9 TB</div>
+
+          <div class="note">
+            <span class="ico">i</span>
+            <div>升级时，安装程序会先把旧版本放在安装目录里的游戏版本、整合包、存档搬到安装目录外的 <b>AurostrandData</b>，再替换程序文件。</div>
+          </div>
+
+          <div class="steps-foot">
+            <div class="stepper"><i class="on"></i><i></i><i></i><i></i></div>
+            <div class="right">
+              <button class="btn ghost">取消</button>
+              <button class="btn primary" data-next="2">下一步 →</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="step" data-step="2">
+          <div class="step-tag">第 2 步 / 共 4 步</div>
+          <h2>选择数据存放位置</h2>
+          <p class="sub">四类数据可以放同一个文件夹，也可以分开放到不同磁盘。</p>
+
+          <div class="grid2">
+            <div class="dircard">
+              <div class="dc-head"><span class="dc-ico" style="background:#4a7fd0">版</span>游戏版本与依赖</div>
+              <div class="dc-hint">.minecraft：版本、libraries、资源</div>
+              <input class="input" value="D:\AurostrandData\.minecraft" spellcheck="false" />
+            </div>
+            <div class="dircard">
+              <div class="dc-head"><span class="dc-ico" style="background:#4c9a3f">包</span>整合包 / 实例 / 存档</div>
+              <div class="dc-hint">instances：Mod、存档、配置</div>
+              <input class="input" value="D:\AurostrandData\instances" spellcheck="false" />
+            </div>
+            <div class="dircard">
+              <div class="dc-head"><span class="dc-ico" style="background:#b87a2a">缓</span>日志 / 缓存 / Java</div>
+              <div class="dc-hint">data：日志、记录、缓存、Java 运行时</div>
+              <input class="input" value="D:\AurostrandData\data" spellcheck="false" />
+            </div>
+            <div class="dircard">
+              <div class="dc-head"><span class="dc-ico" style="background:#7c5fc0">服</span>服务器</div>
+              <div class="dc-hint">servers：本地开服数据</div>
+              <input class="input" value="D:\AurostrandData\servers" spellcheck="false" />
+            </div>
+          </div>
+
+          <div class="note">
+            <span class="ico">i</span>
+            <div>默认都在安装目录外的 <b>AurostrandData</b>：以后覆盖安装、更新启动器都不会动到这里。更新安装时会读取旧配置并预填。</div>
+          </div>
+
+          <div class="steps-foot">
+            <div class="stepper"><i class="on"></i><i class="on"></i><i></i><i></i></div>
+            <div class="right">
+              <button class="btn ghost" data-next="1">← 上一步</button>
+              <button class="btn primary" data-next="3">开始安装 →</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="step" data-step="3">
+          <div class="step-tag">第 3 步 / 共 4 步</div>
+          <h2>正在安装</h2>
+          <p class="sub">正在解压程序文件，别关掉窗口。</p>
+
+          <div class="prog-head">
+            <div class="prog-pct">68%</div>
+            <div class="prog-size">148 MB / 217 MB</div>
+          </div>
+          <div class="prog"><i></i></div>
+
+          <ul class="phases">
+            <li class="done"><span class="dot">✓</span>检查旧版本并准备安装</li>
+            <li class="done"><span class="dot">✓</span>保护旧数据（搬到 AurostrandData）</li>
+            <li class="now"><span class="dot"></span>解压程序文件到安装目录…</li>
+            <li><span class="dot"></span>写入快捷方式与卸载信息</li>
+            <li><span class="dot"></span>写入数据目录配置</li>
+          </ul>
+
+          <div class="log">
+            <div><span class="t">14:39:02</span> 已找到旧版本安装位置：D:\Program Files\Aurostrand</div>
+            <div><span class="t">14:39:03</span> 旧数据已搬到 D:\AurostrandData（.minecraft / instances / data）</div>
+            <div><span class="t">14:39:04</span> 正在卸载旧版本…</div>
+            <div><span class="t">14:39:09</span> 正在解压程序文件… 148 MB / 217 MB</div>
+          </div>
+
+          <div class="steps-foot">
+            <div class="stepper"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div>
+            <div class="right"><button class="btn primary" disabled>安装中…</button></div>
+          </div>
+        </section>
+
+        <section class="step done-wrap" data-step="4">
+          <div class="done-check"><div class="tick"></div></div>
+          <h2>安装完成</h2>
+          <p class="sub">Aurostrand 1.0.0 已经装好了，你的版本、整合包和存档都在原处。</p>
+          <label class="launch-opt"><input type="checkbox" checked /> 安装完成后启动Aurostrand</label>
+          <div class="steps-foot" style="width:100%; justify-content:center;">
+            <button class="btn primary" data-next="1" style="min-width:120px; justify-content:center;">完成</button>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+<script>
+  const steps = [...document.querySelectorAll('.step')];
+  const buttons = [...document.querySelectorAll('[data-go]')];
+  function show(n) {
+    steps.forEach((s) => s.classList.toggle('on', s.dataset.step === String(n)));
+    buttons.forEach((b) => b.classList.toggle('on', b.dataset.go === String(n)));
+    history.replaceState(null, '', '#' + n);
+  }
+  buttons.forEach((b) => b.addEventListener('click', () => show(b.dataset.go)));
+  document.querySelectorAll('[data-next]').forEach((b) => b.addEventListener('click', () => show(b.dataset.next)));
+  if (location.hash) show(location.hash.slice(1));
+</script>
+</body>
+</html>

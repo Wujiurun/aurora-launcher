@@ -1,5 +1,5 @@
 /**
- * 预览/截图用的 window.aurora 假实现。
+ * 预览/截图用的 window.aurostrand 假实现。
  * 只在 tools/preview 里用：把 deck.html 拷一份注入这个脚本，就能在没有 Electron 的机器上
  * 用 Chromium 截图看版式。真实运行永远不会加载它。
  */
@@ -30,7 +30,7 @@
     selectedAccountId: 'a1',
     uiVariant: 'deck',
     voice: {},
-    easytier: { networkName: 'aurora-home', peers: [] },
+    easytier: { networkName: 'aurostrand-home', peers: [] },
   };
   const info = {
     version: '1.1.0-deck',
@@ -40,14 +40,14 @@
     platform: 'win32',
     arch: 'x64',
     osVersion: 'Windows 11 26H2',
-    dataDir: 'C:/Users/aurora/AppData/Roaming/Aurora',
-    logDir: 'C:/Users/aurora/AppData/Roaming/Aurora/logs',
-    runtimeDir: 'C:/Users/aurora/AppData/Roaming/Aurora/runtime',
+    dataDir: 'C:/Users/aurostrand/AppData/Roaming/Aurostrand',
+    logDir: 'C:/Users/aurostrand/AppData/Roaming/Aurostrand/logs',
+    runtimeDir: 'C:/Users/aurostrand/AppData/Roaming/Aurostrand/runtime',
     gameDir: config.gameDir,
     totalMemMB: 32768,
     freeMemMB: 19600,
     cpus: 8,
-    hostname: 'AURORA-PC',
+    hostname: 'AUROSTRAND-PC',
   };
 
   let t = 0;
@@ -57,7 +57,7 @@
       at: Date.now(),
       platform: 'win32',
       arch: 'x64',
-      hostname: 'AURORA-PC',
+      hostname: 'AUROSTRAND-PC',
       cores: 8,
       model: 'Intel(R) Core(TM) Ultra 7 355',
       load1: 2.4 + Math.sin(t / 4),
@@ -86,7 +86,7 @@
     'DECK 界面已加载，遥测 1.8 秒 / 次',
   ];
   const logs = () => ({
-    file: 'C:/Users/aurora/AppData/Roaming/Aurora/logs/launcher.log',
+    file: 'C:/Users/aurostrand/AppData/Roaming/Aurostrand/logs/launcher.log',
     size: 248196,
     mtime: Date.now(),
     truncated: false,
@@ -114,7 +114,7 @@
     }
   );
 
-  window.aurora = {
+  window.aurostrand = {
     app,
     config: {
       get: () => Promise.resolve(config),
@@ -126,6 +126,9 @@
       onStarted: noop,
       onProgress: noop,
       onInstalled: noop,
+      onDone: noop,
+      onError: noop,
+      cancelInstall: () => Promise.resolve({ cancelled: true }),
       status: () => Promise.resolve({}),
     },
     launch: { onState: noop, onLog: noop, onProgress: noop, onExit: noop, status: () => Promise.resolve({ running: false }), launch: () => Promise.resolve({}), stop: () => Promise.resolve(true) },
@@ -156,14 +159,14 @@
 
   // 未列出的命名空间统一给一个「怎么调都不炸」的桩
   for (const key of ['mods', 'assets', 'modpacks', 'saves', 'instances', 'java', 'aria2', 'bundled', 'importers', 'logs']) {
-    if (!window.aurora[key]) window.aurora[key] = stub;
+    if (!window.aurostrand[key]) window.aurostrand[key] = stub;
   }
 
   // 每个命名空间再包一层：漏写的成员按名字兜底（on* 当订阅、其它当空 Promise）
-  for (const key of Object.keys(window.aurora)) {
-    const ns = window.aurora[key];
+  for (const key of Object.keys(window.aurostrand)) {
+    const ns = window.aurostrand[key];
     if (!ns || typeof ns !== 'object') continue;
-    window.aurora[key] = new Proxy(ns, {
+    window.aurostrand[key] = new Proxy(ns, {
       get(target, prop) {
         if (prop in target) return target[prop];
         if (prop === 'then') return undefined;

@@ -133,8 +133,23 @@ async function unzipDirectory(zipFile, destDir) {
       for (const line of lines) {
         if (line) validateArchiveEntry(line);
       }
-      const result = await maybeRun('unzip', ['-q', '-o', archive, '-d', dest], {});
-      if (result) return dest;
+      // unzip 对「local/central 文件名编码不一致」等告警会以退出码 1 结束，但文件其实全部解出来了。
+      // 之前只看成功=null 判失败，回退到 AdmZip，而 AdmZip 读 >2GiB 的包会触发 Node
+      // ERR_FS_FILE_TOO_LARGE（File size ... is greater than 2 GiB）—— 完整包就导不进去。
+      let unzipOk = false;
+      try {
+        await execFileAsync('unzip', ['-q', '-o', archive, '-d', dest], {
+          windowsHide: true,
+          maxBuffer: EXEC_MAX_BUFFER,
+        });
+        unzipOk = true;
+      } catch (e) {
+        if (Number(e && e.code) === 1) unzipOk = true; // 1 = 有警告，内容已解出
+      }
+      if (unzipOk) {
+        const entries = await fsp.readdir(dest).catch(() => []);
+        if (entries.length > 0) return dest;
+      }
       await fsp.rm(dest, { recursive: true, force: true }).catch(() => {});
       await fsp.mkdir(dest, { recursive: true });
     }

@@ -1,8 +1,8 @@
-# 极光启动器 · Aurora Launcher
+# Aurostrand
 
-极光启动器（Aurora Launcher）是一款面向 Windows 与 Linux 的 Minecraft Java 版启动器：**能下载、能启动、能管理整合包与 Mod、能联机、能语音**。界面是自研的「数据流 Deck」：功能区树 + 搜索栏 + 独立面板 + 实时遥测，中文 UI，深色主题。
+Aurostrand 是一款面向 Windows 与 Linux 的 Minecraft Java 版启动器：**能下载、能启动、能管理整合包与 Mod、能联机、能语音**。界面是自研的「数据流 Deck」：功能区树 + 搜索栏 + 独立面板 + 实时遥测，中文 UI，深色主题。
 
-Aurora Launcher is a Minecraft: Java Edition launcher for Windows and Linux — download and launch game versions, manage modpacks and mods, play over LAN, and use built-in voice chat. Its custom "Dataflow Deck" UI combines a feature tree, search bar, dockable panels and live telemetry. Chinese UI, dark theme.
+Aurostrand is a Minecraft: Java Edition launcher for Windows and Linux — download and launch game versions, manage modpacks and mods, play over LAN, and use built-in voice chat. Its custom "Dataflow Deck" UI combines a feature tree, search bar, dockable panels and live telemetry. Chinese UI, dark theme.
 
 本项目为独立开发，与 PCL2、HMCL、Modrinth 等第三方项目没有关联，也未获得其认可或授权；文中提到的第三方名称仅用于说明兼容性。
 This is an independent project, not affiliated with or endorsed by PCL2, HMCL, Modrinth or any other third-party project; third-party names are used only to describe compatibility.
@@ -39,8 +39,7 @@ This is an independent project, not affiliated with or endorsed by PCL2, HMCL, M
 平台差异集中在 `src/main/platform.js`，其余模块只调它。Linux 上的具体改动、跑法与实测记录见
 [docs/LINUX.md](docs/LINUX.md)。
 
-Linux 产物（本轮在 Kali 上出的）：`release/极光启动器-1.0.0.AppImage`（132 MB）、
-`release/aurora-mc-launcher_1.0.0_amd64.deb`（106 MB）。
+Linux 产物（本轮在 Kali 上出的）：`release/Aurostrand-1.0.1.AppImage`、`release/aurostrand_1.0.1_amd64.deb`。
 
 ## 虚拟局域网（EasyTier）
 
@@ -64,7 +63,7 @@ Linux 产物（本轮在 Kali 上出的）：`release/极光启动器-1.0.0.AppI
 | 下载可视化 | aria2 风格的分块进度矩阵 + 实时吞吐波形：真实字节流驱动的速度/剩余时间/并发数，左下角常驻浮层；顶栏信号条实时显示 Mojang / Modrinth / BMCLAPI 的握手延迟，下载时直接显示实时速度 |
 | 存档 | 列出存档、从文件夹或 zip 导入、导出为 zip、打开存档目录 |
 | 本机开服 | 一键下载官方服务端、生成 `eula.txt` / `server.properties`，起一个离线验证的服务器；控制台实时输出、可发命令（`list` / `op` / `whitelist`），自动统计在线人数，界面直接给出给朋友用的 `IP:端口`；一键放行防火墙端口（UAC 提权加 `netsh` 入站规则） |
-| 联机 | 监听 UDP 4445 抓取局域网世界广播（`[MOTD]…[/MOTD][AD]…[/AD]`），列出可加入的世界并直接快速加入；**没扫到世界时显示扫描雷达**（真实监听状态，扫到即切换成世界列表）；**开了语音房或本机服务器后，每 5 秒主动广播一次自己的状态**（`[AURORA]{…}[/AURORA]`），同时走多播 `224.0.2.60` 和全网广播 `255.255.255.255` 两条路；**扫不到世界时雷达下方直接给出「跨网/没扫到 → 直接填 IP:端口」入口**（点一下滚动并高亮直接连接框，跨网场景不用等雷达空转）；联机页可一键放行 UDP 4445 入站（UAC） |
+| 联机 | 监听 UDP 4445 抓取局域网世界广播（`[MOTD]…[/MOTD][AD]…[/AD]`），列出可加入的世界并直接快速加入；**没扫到世界时显示扫描雷达**（真实监听状态，扫到即切换成世界列表）；**开了语音房或本机服务器后，每 5 秒主动广播一次自己的状态**（`[AUROSTRAND]{…}[/AUROSTRAND]`），同时走多播 `224.0.2.60` 和全网广播 `255.255.255.255` 两条路；**扫不到世界时雷达下方直接给出「跨网/没扫到 → 直接填 IP:端口」入口**（点一下滚动并高亮直接连接框，跨网场景不用等雷达空转）；联机页可一键放行 UDP 4445 入站（UAC） |
 | 语音 | 独立语音窗口，房间码 + 主机地址；**WebCodecs Opus 编码（48 kHz，12–32 kbps 自适应，实测约 20 kbps）**，对端不支持时自动回落 16 kHz PCM16；WebSocket 中继，无需 STUN；**自适应抖动缓冲**（60–400 ms，按到达抖动自动升降），窗口里直接显示「语音链路：Opus X kbps · 抖动 · 缓冲」；**游戏里默认开麦，按 F9 一键关/开**（Minecraft 默认不占用 F9，Windows 也没有 F9 全局动作，打字聊天不会误触） |
 | 存储位置 | 数据根可选任意盘（默认跟着 exe 走），设置页可改、可迁移；C 盘只留几 KB 配置 |
 | 自动更新（OTA） | 设置页填一个 JSON 清单地址（版本 / 下载链接 / SHA256 / 大小），启动时可自动检查；点「检查 → 下载 → 安装」：下载走内置连接池与重试、**SHA256 校验不过就删包不装**，安装器静默运行并重启启动器 |
@@ -114,8 +113,8 @@ npm test         # 单元测试（node:test，130 个用例）
 ## 打包成安装包 / 便携版
 
 ```powershell
-npm run dist            # 安装包（推荐发给别人）：release/AuroraLauncher-Setup-1.0.0.exe
-npm run dist:portable   # 便携单文件：release/AuroraLauncher-1.0.0-portable.exe
+npm run dist            # 安装包（推荐发给别人）：release/Aurostrand-Setup-1.0.1.exe
+npm run dist:portable   # 便携单文件：release/Aurostrand-1.0.1-portable.exe
 npm run dist:all        # 两个都打
 npm run pack            # 只解包不压缩，release/win-unpacked/，调试用
 ```
@@ -124,7 +123,7 @@ npm run pack            # 只解包不压缩，release/win-unpacked/，调试用
   安装目录**默认优先非 C 盘**（D: / E: / F: 里第一个固定盘），也可以自己改；升级安装沿用原目录。
 - **便携版**：单文件，双击直接跑，不安装、不写注册表。
 - **Windows on ARM**：`electron-builder --config build/builder-arm64.json` 产出
-  `release-arm64/AuroraLauncher-1.0.0-portable-arm64.exe`。内层应用是 ARM64
+  `release-arm64/Aurostrand-1.0.1-portable-arm64.exe`（需把 build/builder-arm64.json 里的版本一起改）。内层应用是 ARM64
   （PE machine = 0xAA64，已核对），外壳仍是 x86 自解压桩，在 Windows 11 Arm 上由系统 x86 模拟启动后再拉起原生 ARM64 进程。
   依赖只有 `ws` 与 `adm-zip`，都是纯 JS，没有需要重编的原生模块。
 
@@ -143,7 +142,7 @@ npm run pack            # 只解包不压缩，release/win-unpacked/，调试用
 <C 盘配置目录>/bootstrap.json   你选的数据根（几 KB）
 ```
 
-数据根的确定顺序：`AURORA_DATA_DIR` → 设置里选过的目录（`bootstrap.json`）→ 老版本默认目录（升级用户）→ exe 旁边（可写时）→ `%LOCALAPPDATA%\AuroraLauncher\data`。便携版直接跟着 exe 走，把一个文件夹拷给同学就是完整一套。
+数据根的确定顺序：`AUROSTRAND_DATA_DIR` → 设置里选过的目录（`bootstrap.json`）→ 老版本默认目录（升级用户）→ exe 旁边（可写时）→ `%LOCALAPPDATA%\Aurostrand\data`。便携版直接跟着 exe 走，把一个文件夹拷给同学就是完整一套。
 
 **设置 → 存储位置** 里能看到数据目录和配置文件的实际路径，点「更改」可以把整个数据根切到别的盘（可选“把现有数据复制过去”，切完自动重启）。
 
@@ -158,7 +157,7 @@ src/
     config.js           配置读写（C 盘配置目录里的 config.json，原子写）
     paths.js            数据根选择（环境变量 / bootstrap / 老目录 / exe 旁 / 系统默认）
     static-server.js    本地静态服务器（127.0.0.1 随机端口，给渲染进程供页面）
-    logger.js           日志（data/logs/aurora-*.log）
+    logger.js           日志（data/logs/aurostrand-*.log）
     launcher/
       manifest.js       版本清单、已安装版本扫描
       installer.js      原版 / Fabric / Forge / NeoForge 安装
@@ -173,7 +172,7 @@ src/
       lan.js            局域网发现 + 主动广播
       firewall.js       Windows 防火墙放行（netsh 入站规则，UAC 提权）
       netdiag.js        网络体检（网卡归类、热点识别）
-  preload/index.js      预加载脚本（contextBridge 暴露 window.aurora）
+  preload/index.js      预加载脚本（contextBridge 暴露 window.aurostrand）
   renderer/             渲染进程（原生 ES Module，无打包器）
     js/pages/           首页 / 版本 / 下载 / Mod / 资源包光影 / 存档 / 联机 / 开服 / 语音 / 设置
   main/voice/server.js  语音中继服务（ws）
@@ -217,7 +216,7 @@ build/                  图标与安装器自定义脚本
 
 ## 开源许可
 
-本项目采用 **GNU General Public License v3.0**（GPL-3.0-only）许可，协议原文见仓库根目录 [`LICENSE`](LICENSE)，源码托管在 https://github.com/Wujiurun/aurora-launcher 。第三方组件的许可与义务如下：
+本项目采用 **GNU General Public License v3.0**（GPL-3.0-only）许可，协议原文见仓库根目录 [`LICENSE`](LICENSE)，源码托管在 https://github.com/Wujiurun/aurostrand 。第三方组件的许可与义务如下：
 
 ### 免责声明 / Disclaimer
 
@@ -243,7 +242,7 @@ This is not an official Minecraft product and is not approved by or associated w
 node tools/net-selftest.js 8
 ```
 
-起两个独立扫描器，一个每 5 秒广播 `[AURORA]` 包（多播 + 全网广播各一条），另一个负责收，最后打印两条通道的发送数量与错误数、以及本机地址排序结果。
+起两个独立扫描器，一个每 5 秒广播 `[AUROSTRAND]` 包（多播 + 全网广播各一条），另一个负责收，最后打印两条通道的发送数量与错误数、以及本机地址排序结果。
 本机实测：接收方在 1 秒内看到 `voice 自测房间 …:25919 room=TEST1`，两条通道各发出 1 条、0 错误，说明「开联机 → 别人能扫到」这条链路是通的。
 
 想验证**打包版启动器**能不能发现广播，用只发不收的探针（它不占 4445，避免和被测程序抢端口）：
@@ -253,18 +252,18 @@ node tools/udp-probe.js announce 30
 ```
 
 然后在 30 秒内启动打包版并打开联机页，应能在「附近的联机广播」里看到「探针」。
-2026-11-14 实测：打包版 `极光启动器.exe` 在 5 秒内显示「发现 1 个正在开联机的启动器 · 探针 26.37.34.124:25919 · 语音」。
+2026-11-14 实测：打包版 `Aurostrand.exe` 在 5 秒内显示「发现 1 个正在开联机的启动器 · 探针 26.37.34.124:25919 · 语音」。
 
 ## 已知限制
 
 - **只支持离线账号**，没有微软正版登录（OAuth）实现；需要正版验证的服务器连不上。
 - **开服只支持原版服务端**（官方 `server.jar`）。Fabric / Forge 服务端要各自的服务端安装器，还没做；开 Mod 服请先手动装好再指过来。
-- 开服时端口必须对对方可达：同局域网直接可用；跨网要挂虚拟局域网或做端口映射。Windows 防火墙默认丢弃入站，**不点「放行端口」对方就连不上**；放行是按端口加一条入站规则（规则名 `Aurora Launcher server <端口>`），换端口要重新放行，也可以在界面里「撤销放行」。
-- **对方扫不到你的联机广播**时，先看联机页「网络体检」里的「局域网发现 · UDP 4445」：默认防火墙同样会静默丢弃入站广播，点「放行（需管理员）」加一条 `Aurora Launcher discovery 4445` 的 UDP 入站规则即可，不需要重开启动器。
+- 开服时端口必须对对方可达：同局域网直接可用；跨网要挂虚拟局域网或做端口映射。Windows 防火墙默认丢弃入站，**不点「放行端口」对方就连不上**；放行是按端口加一条入站规则（规则名 `Aurostrand server <端口>`），换端口要重新放行，也可以在界面里「撤销放行」。
+- **对方扫不到你的联机广播**时，先看联机页「网络体检」里的「局域网发现 · UDP 4445」：默认防火墙同样会静默丢弃入站广播，点「放行（需管理员）」加一条 `Aurostrand discovery 4445` 的 UDP 入站规则即可，不需要重开启动器。
 - 语音是"房主开端口、其他人直连"的模式，跨公网需要自己做端口映射；走虚拟局域网（ZeroTier / Tailscale 等）最省事。采样率 16 kHz，够聊天，不是音乐级。
 - Forge 安装器要求游戏目录里存在 `launcher_profiles.json`，启动器会自动补一个空的（否则 Forge 安装器会直接退出）。
 - Mod 只索引 Modrinth，不处理 CurseForge；Mod 依赖关系不自动解析。
-- **整合包只支持 Modrinth `.mrpack`**（CurseForge 的 zip 需要 CurseForge API key，暂不支持）；Quilt 加载器还没有安装实现，遇到会明确报错。完整整合包导出为 Aurora 专属 `.zip`（含游戏环境与 Java），不是 Modrinth 标准格式。
+- **整合包只支持 Modrinth `.mrpack`**（CurseForge 的 zip 需要 CurseForge API key，暂不支持）；Quilt 加载器还没有安装实现，遇到会明确报错。完整整合包导出为 Aurostrand 专属 `.zip`（含游戏环境与 Java），不是 Modrinth 标准格式。
 - 打包只配了 Windows：x64 安装版 + 便携版；Arm64 另有便携版（`build/builder-arm64.json`），macOS / Linux 端还没做。
 
 ## 安全设计
@@ -299,7 +298,7 @@ node tools/udp-probe.js announce 30
 - 实例导出：隔离实例的 mods/config/选项被打进 zip（条目校验通过）
 - 下载可视化：真实下载采集到逐文件传输统计（`files[].received/total`，渲染层据此把矩阵切成「每条连接一段」），三源延迟探测实测 BMCLAPI 128–149 ms、Modrinth 约 1.2 s、Mojang 约 1.15 s；分块浮层组件与真实统计同源，截图数据用 `--demo-download` 注入
 - 版本隔离：临时配置里给 `26.3` 指定独立目录后，版本页出现「独立目录」标记，Mod 页只显示实例里的 Mod，不碰全局 mods
-- 安装包：静默装到 `D:\极光启动器`（非 C 盘默认，用产品名）→ 卸载干净
+- 安装包：静默装到 `D:\Aurostrand`（非 C 盘默认，用产品名）→ 卸载干净
 - 存储位置：模拟全新机器运行打包版，数据落在 exe 旁（D 盘），只有 `config.json` 写进 C 盘配置目录
 - 便携版与安装版都实机启动过（渲染、静态服务器、语音服务、开服页正常）
 - 语音 Opus 与弱网（本机 2026-11-21）：两条启动器实例走 `tools/vm-lab/netem.js` 注入 **120 ms 延迟 + 40 ms 抖动**，同一个假麦克风音频（`--use-file-for-fake-audio-capture`）下，Opus 上行 **2.1–3.9 KB/s（约 17–31 kbps）**、抖动缓冲自动从 60 ms 抬到 **85–90 ms**、链路状态显示「Opus 12–28 kbps」；强制回落 PCM16 的对照则是 **32–33 KB/s（约 257 kbps）**，约 10 倍差距。两实例联调靠 `--user-data=<目录>` 绕开单实例锁，命令见 `tools/vm-lab/README.md`。

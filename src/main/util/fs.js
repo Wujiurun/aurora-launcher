@@ -58,7 +58,7 @@ async function writeJsonAtomic(file, data) {
   await ensureDir(path.dirname(file));
   const text = JSON.stringify(data, null, 2);
   // 内容一模一样就不写：省掉「每次启动都换一次 inode/mtime」的噪音
-  // （缓存文件、versions/<id>/aurora.json 这类每轮都写的，以前会把 mtime 一直刷新，
+  // （缓存文件、versions/<id>/aurostrand.json 这类每轮都写的，以前会把 mtime 一直刷新，
   //  连带备份/杀软/构建每次都要重扫它们）。
   try {
     const old = await fsp.readFile(file, 'utf8');
@@ -184,6 +184,16 @@ function rmrf(target) {
   return fsp.rm(target, { recursive: true, force: true, maxRetries: 3 });
 }
 
+
+
+function writeFileAtomicSync(file, data) {
+  ensureDirSync(path.dirname(file));
+  const tmp = `${file}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, data);
+  fs.renameSync(tmp, file);
+  return data;
+}
+
 module.exports = {
   ensureDir,
   ensureDirSync,
@@ -193,6 +203,7 @@ module.exports = {
   readJsonSync,
   writeJsonAtomic,
   writeJsonAtomicSync,
+  writeFileAtomicSync,
   isInside,
   assertInside,
   mavenToPath,

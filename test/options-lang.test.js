@@ -8,7 +8,7 @@ const path = require('path');
 const { parseLang, withLang, ensureGameLanguage, DEFAULT_LANG } = require('../src/main/launcher/options');
 
 function tmpDir() {
-  return fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-options-'));
+  return fs.mkdtempSync(path.join(os.tmpdir(), 'aurostrand-options-'));
 }
 
 test('parseLang 从 options.txt 文本里读出语言', () => {

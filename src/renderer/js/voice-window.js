@@ -1,4 +1,4 @@
-const api = window.aurora;
+const api = window.aurostrand;
 
 import {
   BITRATE,

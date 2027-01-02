@@ -12,8 +12,8 @@ const path = require('node:path');
 const easytier = require(path.join(__dirname, '..', 'src', 'main', 'launcher', 'easytier.js'));
 
 test('默认参数：房间名必填，缺省连公共节点', () => {
-  const args = easytier.buildArgs({ networkName: 'aurora-home' });
-  assert.deepStrictEqual(args.slice(0, 2), ['--network-name', 'aurora-home']);
+  const args = easytier.buildArgs({ networkName: 'aurostrand-home' });
+  assert.deepStrictEqual(args.slice(0, 2), ['--network-name', 'aurostrand-home']);
   assert.ok(args.includes('-p'));
   assert.strictEqual(args[args.indexOf('-p') + 1], 'tcp://public.easytier.cn:11010');
   assert.ok(!args.includes('--network-secret'), '没填密码就不该带空密码参数');
@@ -61,5 +61,5 @@ test('start 在缺二进制时给出可读错误', async () => {
     // 装了二进制的机器上跳过这条（不真的去连网）
     return;
   }
-  await assert.rejects(() => easytier.start({ networkName: 'aurora-test' }), /没找到 EasyTier 二进制/);
+  await assert.rejects(() => easytier.start({ networkName: 'aurostrand-test' }), /没找到 EasyTier 二进制/);
 });

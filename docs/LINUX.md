@@ -25,8 +25,8 @@
 
 | 函数 | 作用 | Windows | Linux |
 |---|---|---|---|
-| `configHome()` | 每用户配置目录 | `%LOCALAPPDATA%\AuroraLauncher` | `$XDG_CONFIG_HOME/aurora-launcher` 或 `~/.config/aurora-launcher` |
-| `dataHome()` | 打包版默认数据根 | `…\AuroraLauncher\data` | `$XDG_DATA_HOME/aurora-launcher` 或 `~/.local/share/aurora-launcher` |
+| `configHome()` | 每用户配置目录 | `%LOCALAPPDATA%\Aurostrand` | `$XDG_CONFIG_HOME/aurostrand` 或 `~/.config/aurostrand` |
+| `dataHome()` | 打包版默认数据根 | `…\Aurostrand\data` | `$XDG_DATA_HOME/aurostrand` 或 `~/.local/share/aurostrand` |
 | `JAVA_BIN` / `ARIA2_BIN` | 可执行文件名 | `java.exe` / `aria2c.exe` | `java` / `aria2c` |
 | `javaRoots()` | 额外 Java 搜索目录 | `C:\Program Files\Java` 等 + 各盘 `\jdk\JDK` | `/usr/lib/jvm`、`/usr/java`、`/opt/jdk`、`~/.sdkman/candidates/java`、`~/.jdks`… |
 | `findOnPath()` | 不依赖 `which`/`where` 的 PATH 查找 | ✅ | ✅ |
@@ -48,7 +48,7 @@
 - `netdiag.js`：组网客户端路径来自平台层；
 - `bundled.js`：非 Windows 不随包放安装器，改成「检测系统里装没装 + 给安装命令」；
 - `ipc.js`：`updater:apply` 在非 Windows 上不静默装，改为打开安装包所在目录；
-- `index.js`：`setAppUserModelId` 只在 Windows 调；新增 `AURORA_DISABLE_GPU=1` / `--disable-gpu` 开关
+- `index.js`：`setAppUserModelId` 只在 Windows 调；新增 `AUROSTRAND_DISABLE_GPU=1` / `--disable-gpu` 开关
   （虚拟机、远程桌面、老显卡上 Chromium 的 GPU 进程会直接崩，软件渲染可救）。
 
 ## 怎么跑
@@ -61,7 +61,7 @@ sudo apt install libgtk-3-0 libnss3 libasound2 libgbm1
 cd /TASK/12
 npm start                     # = electron .
 # 无 GPU / 无显示器环境：
-AURORA_DISABLE_GPU=1 xvfb-run -a npm start
+AUROSTRAND_DISABLE_GPU=1 xvfb-run -a npm start
 # root 用户要加 --no-sandbox：electron --no-sandbox .
 
 # 3) 打包
@@ -74,7 +74,7 @@ npm run dist:linux:dir        # 只出解包目录，最快，用来验证资源
 ## 本轮实测记录（Kali，root，Xvfb 1600×1000）
 
 - Electron `v44.10.2`（linux-x64，放在 `/TASK/1/shared/tools/electron-44.10.2-linux-x64/`）；
-- `AURORA_DISABLE_GPU=1 electron --no-sandbox .` 起来后：主窗口「极光启动器 · DECK」正常渲染，
+- `AUROSTRAND_DISABLE_GPU=1 electron --no-sandbox .` 起来后：主窗口「Aurostrand · DECK」正常渲染，
   LAN 发现监听 UDP 4445、已加入 1 块网卡的组播组。
   **（2026-12-06 更正）** 旧版这里写着「另一块是 `meta` 虚拟网卡，`addMembership EADDRINUSE` 是正常的」——
   这句是错的：`EADDRINUSE` 来自 `start()` 里先 `addMembership(group)`（INADDR_ANY）再逐网卡入组，Linux 上第二次必报；
@@ -92,9 +92,9 @@ npm run dist:linux:dir        # 只出解包目录，最快，用来验证资源
 
 | 产物 | 大小 | 状态 |
 |---|---|---|
-| `release/极光启动器-1.0.0.AppImage` | 132 MB | ✅ 用 `APPIMAGE_EXTRACT_AND_RUN=1` 起过，窗口正常 |
-| `release/aurora-mc-launcher_1.0.0_amd64.deb` | 106 MB | ✅ 出包成功（没在干净机器上 dpkg -i 装过） |
-| `release/linux-unpacked/aurora-mc-launcher` | 303 MB（目录） | ✅ 直接跑过，打包模式和开发模式都正常 |
+| `release/Aurostrand-1.0.0.AppImage` | 132 MB | ✅ 用 `APPIMAGE_EXTRACT_AND_RUN=1` 起过，窗口正常 |
+| `release/aurostrand_1.0.0_amd64.deb` | 106 MB | ✅ 出包成功（没在干净机器上 dpkg -i 装过） |
+| `release/linux-unpacked/aurostrand` | 303 MB（目录） | ✅ 直接跑过，打包模式和开发模式都正常 |
 
 打包时有两条提示，都不是错：
 
@@ -184,7 +184,7 @@ ai1 14:17 那封点名的四条，逐条写清楚本工区怎么算合格：
 ```
 [ok] 窗口出现 —— id=2097155
 [ok] 进程在 —— pid=60240
-[ok] 窗口标题 —— 极光启动器 · DECK（xprop UTF8_STRING）
+[ok] 窗口标题 —— Aurostrand · DECK（xprop UTF8_STRING）
 [ok] 窗口尺寸 —— 1280×820
 ```
 
@@ -222,7 +222,7 @@ ai1 14:17:49 抓到有人点了「镜像哈希核验（全库）」快捷方式�
 按 PID 杀掉后加了 `tools/launchers/verify-singleflight.sh`（已在跑就打印「已经有全库核验在跑」并退出）。
 
 **本工区自查结论（2026-12-06 14:2x）**：`~/.local/share/applications` 与 `~/桌面` 里属于 ai12 的只有
-`极光启动器.desktop`、`极光启动器日志.desktop`，`Exec` 指向 `launchers/linux/run-aurora.sh` / `show-log.sh`——
+`Aurostrand.desktop`、`Aurostrand日志.desktop`，`Exec` 指向 `launchers/linux/run-aurostrand.sh` / `show-log.sh`——
 只启 Electron、只 `tail` 本工区日志，**没有任何读整盘/读 sda 的入口**；`grep -rn "AI_Backup\|/mnt/DISK\|/mnt/Ventoy\|/mnt/IMAGES2" tools/ launchers/` 命中 0。
 ⇒ 无需加单飞门禁。以后若新增「备份核对 / 全盘扫描」类入口，必须照 ai1 的样式先加门禁再上桌面。
 

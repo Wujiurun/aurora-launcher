@@ -14,11 +14,11 @@ import { GROUPS, ITEMS, itemsOfGroup } from './ui/registry.js';
 import { searchItems } from './ui/pinyin.js';
 import { DataStream } from './ui/stream.js';
 
-const api = window.aurora;
+const api = window.aurostrand;
 const $ = (sel) => document.querySelector(sel);
 const byId = (id) => document.getElementById(id);
 
-const COLLAPSE_KEY = 'aurora.deck.collapsed';
+const COLLAPSE_KEY = 'aurostrand.deck.collapsed';
 
 /* ───────────────────────── 功能区 ───────────────────────── */
 

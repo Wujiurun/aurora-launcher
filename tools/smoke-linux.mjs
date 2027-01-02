@@ -34,11 +34,11 @@ const TIMEOUT = Number(flag('timeout', '25000')) || 25000;
 const KEEP = has('keep');
 const DISPLAY = flag('display', ':97');
 const OUT_DIR = path.join(ROOT, 'docs', 'screenshots');
-const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-smoke-'));
+const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'aurostrand-smoke-'));
 
 const CANDIDATES = [
   flag('electron', ''),
-  process.env.AURORA_ELECTRON || '',
+  process.env.AUROSTRAND_ELECTRON || '',
   '/TASK/1/shared/tools/electron-44.10.2-linux-x64/electron',
   path.join(ROOT, 'node_modules', 'electron', 'dist', 'electron'),
 ].filter(Boolean);
@@ -143,13 +143,13 @@ async function main() {
 
   const electron = findElectron();
   if (!electron) {
-    console.error('[x] 找不到 Electron 可执行文件：用 --electron 指一个，或设 AURORA_ELECTRON');
+    console.error('[x] 找不到 Electron 可执行文件：用 --electron 指一个，或设 AUROSTRAND_ELECTRON');
     process.exit(2);
   }
   note('electron', true, electron);
 
   const appDir = MODE === 'dev' ? ROOT : path.join(ROOT, 'release', 'linux-unpacked');
-  const appBin = MODE === 'dev' ? electron : path.join(appDir, 'aurora-mc-launcher');
+  const appBin = MODE === 'dev' ? electron : path.join(appDir, 'aurostrand');
   if (!fs.existsSync(appBin)) {
     note('打包产物', false, `${appBin} 不存在，先跑 npm run dist:linux:dir`);
     process.exit(1);
@@ -163,9 +163,9 @@ async function main() {
   const env = {
     ...process.env,
     DISPLAY,
-    AURORA_DISABLE_GPU: '1',
-    AURORA_LOCAL_DIR: path.join(TMP, 'local'),
-    AURORA_DATA_DIR: path.join(TMP, 'data'),
+    AUROSTRAND_DISABLE_GPU: '1',
+    AUROSTRAND_LOCAL_DIR: path.join(TMP, 'local'),
+    AUROSTRAND_DATA_DIR: path.join(TMP, 'data'),
   };
   // --user-data 让这次冒烟有独立的 userData：主进程用 requestSingleInstanceLock 按 userData 判重，
   // 用户桌面上正开着启动器时，不带这个参数的第二实例会直接「聚焦已有窗口并退出」，冒烟会假失败。
@@ -178,7 +178,7 @@ async function main() {
   let winId = '';
   const deadline = Date.now() + TIMEOUT;
   while (Date.now() < deadline) {
-    winId = findWindow('极光启动器');
+    winId = findWindow('Aurostrand');
     if (winId) break;
     await sleep(500);
   }
@@ -204,7 +204,7 @@ async function main() {
   // 标题优先用 xprop（能吃 COMPOUND_TEXT/UTF8），拿不到才退回 xwininfo
   const xp = windowTitle(winId);
   const title = xp ? xp.name : info.name;
-  note('窗口标题', /极光启动器/.test(title), xp ? `${title}（xprop ${xp.enc}）` : `${title}（xwininfo 兜底）`);
+  note('窗口标题', /Aurostrand/.test(title), xp ? `${title}（xprop ${xp.enc}）` : `${title}（xwininfo 兜底）`);
   note('窗口尺寸', info.width >= 1000 && info.height >= 600, `${info.width}×${info.height}`);
 
   // 渲染进程有没有崩：日志里不该出现 FATAL / render-process-gone

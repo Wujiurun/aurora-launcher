@@ -59,7 +59,7 @@ test('zip 解压路径校验拒绝穿越、绝对路径和控制字符', () => {
 });
 
 test('zip 导出在扩展名大写时仍是真正的 zip 文件头', async () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-zip-upper-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'aurostrand-zip-upper-'));
   try {
     const src = path.join(root, 'src');
     fs.mkdirSync(src, { recursive: true });
@@ -86,7 +86,7 @@ test('整合包内路径校验拒绝穿越/绝对路径', () => {
 });
 
 test('导出实例：把隔离目录里的 mods/config/选项打进 zip', async () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-export-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'aurostrand-export-'));
   const instance = path.join(root, 'instances', 'pack');
   fs.mkdirSync(path.join(instance, 'mods'), { recursive: true });
   fs.mkdirSync(path.join(instance, 'config'), { recursive: true });
@@ -123,7 +123,7 @@ test('导出实例：把隔离目录里的 mods/config/选项打进 zip', async 
 });
 
 test('inspect 读取真实文件：文件数与 overrides 数', async () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-mrpack-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'aurostrand-mrpack-'));
   const file = path.join(root, 'pack.mrpack');
   const zip = new AdmZip();
   zip.addFile('modrinth.index.json', Buffer.from(JSON.stringify(base), 'utf8'));
@@ -166,7 +166,7 @@ function fakeConfig(data) {
 }
 
 test('mrpack 导入会复用同目录下校验通过的本地文件，不联网下载', async () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-mrpack-local-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'aurostrand-mrpack-local-'));
   try {
     const packDir = path.join(root, 'packs');
     fs.mkdirSync(packDir, { recursive: true });
@@ -221,7 +221,7 @@ test('mrpack 导入会复用同目录下校验通过的本地文件，不联网�
 });
 
 test('完整环境导出/导入包含实例、版本、依赖库、资源、Java 和原整合包文件，导入不调用安装器', async () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-full-pack-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'aurostrand-full-pack-'));
   try {
     const sourceRoot = path.join(root, 'source');
     const dataRoot = path.join(sourceRoot, 'dataRoot');
@@ -335,6 +335,26 @@ test('完整环境导出/导入包含实例、版本、依赖库、资源、Java
       fs.readFileSync(path.join(imported.instanceDir, '.aurora-pack.json'), 'utf8')
     );
     assert.equal(importedMeta.sourcePack, path.join(imported.instanceDir, 'pack', 'sample.mrpack'));
+
+    // 跨平台完整环境必须拒绝，而且不能覆盖现有 libraries / runtime。
+    const metaPath = path.join(exportDir, 'aurora-full.json');
+    const origMeta = fs.readFileSync(metaPath, 'utf8');
+    const badPlatform = process.platform === 'win32' ? 'linux' : 'win32';
+    fs.writeFileSync(
+      metaPath,
+      JSON.stringify({ ...JSON.parse(origMeta), platform: badPlatform }, null, 2)
+    );
+    fs.writeFileSync(path.join(targetGameDir, 'libraries', 'a', 'lib.jar'), 'KEEP-LIB');
+    fs.writeFileSync(path.join(targetRoot, 'data', 'runtime', 'jre-17', 'bin', 'java.exe'), 'KEEP-JAVA');
+    await assert.rejects(() => importer.importFull(exportDir), /不能直接导入/);
+    assert.equal(fs.readFileSync(path.join(targetGameDir, 'libraries', 'a', 'lib.jar'), 'utf8'), 'KEEP-LIB');
+    assert.equal(
+      fs.readFileSync(path.join(targetRoot, 'data', 'runtime', 'jre-17', 'bin', 'java.exe'), 'utf8'),
+      'KEEP-JAVA'
+    );
+    fs.writeFileSync(path.join(targetGameDir, 'libraries', 'a', 'lib.jar'), 'lib');
+    fs.writeFileSync(path.join(targetRoot, 'data', 'runtime', 'jre-17', 'bin', 'java.exe'), 'java');
+    fs.writeFileSync(metaPath, origMeta);
 
     // 新的默认交付形式：完整环境导出为单个 zip，导入也从 zip 恢复。
     const zipPath = path.join(root, 'full-env.zip');

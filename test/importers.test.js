@@ -8,7 +8,7 @@ const path = require('path');
 const { scan, importFrom } = require('../src/main/launcher/importers');
 
 function makeSource() {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-import-src-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'aurostrand-import-src-'));
   fs.mkdirSync(path.join(root, 'versions', '1.20.1-fabric'), { recursive: true });
   fs.writeFileSync(path.join(root, 'versions', '1.20.1-fabric', '1.20.1-fabric.json'), '{}');
   fs.mkdirSync(path.join(root, 'mods'), { recursive: true });
@@ -31,7 +31,7 @@ test('扫描另一个启动器目录：统计各区域数量，忽略非 jar/zip
   assert.equal(info.total, 5);
   await assert.rejects(scan(path.join(src, 'missing')), /不存在/);
 
-  const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-import-empty-'));
+  const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'aurostrand-import-empty-'));
   await assert.rejects(scan(empty), /没有找到/);
   fs.rmSync(src, { recursive: true, force: true });
   fs.rmSync(empty, { recursive: true, force: true });
@@ -39,7 +39,7 @@ test('扫描另一个启动器目录：统计各区域数量，忽略非 jar/zip
 
 test('导入：复制版本/Mod/资源包/光影；同名版本跳过；存档默认不导入', async () => {
   const src = makeSource();
-  const target = fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-import-dst-'));
+  const target = fs.mkdtempSync(path.join(os.tmpdir(), 'aurostrand-import-dst-'));
   fs.mkdirSync(path.join(target, 'versions', '1.20.1-fabric'), { recursive: true });
 
   const res = await importFrom(src, target);

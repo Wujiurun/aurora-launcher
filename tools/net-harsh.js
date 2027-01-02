@@ -80,15 +80,15 @@ async function main() {
   // ---------- 2) 洪泛：伪造 / 垃圾 / 超长 / 半包 / 原型污染 ----------
   console.log('\n[2] 5000 条恶意/畸形包洪泛');
   const hostile = [
-    '[AURORA]{bad json}[/AURORA]',
-    '[AURORA]{"v":1,"port":0}[/AURORA]',
-    '[AURORA]{"v":2,"port":25565}[/AURORA]',
-    '[AURORA]{"v":1,"port":65535}[/AURORA]',
-    '[AURORA]{"__proto__":{"x":1},"v":1,"port":25565}[/AURORA]',
-    '[AURORA]{"constructor":{"prototype":{"y":2}},"v":1,"port":25565}[/AURORA]',
+    '[AUROSTRAND]{bad json}[/AUROSTRAND]',
+    '[AUROSTRAND]{"v":1,"port":0}[/AUROSTRAND]',
+    '[AUROSTRAND]{"v":2,"port":25565}[/AUROSTRAND]',
+    '[AUROSTRAND]{"v":1,"port":65535}[/AUROSTRAND]',
+    '[AUROSTRAND]{"__proto__":{"x":1},"v":1,"port":25565}[/AUROSTRAND]',
+    '[AUROSTRAND]{"constructor":{"prototype":{"y":2}},"v":1,"port":25565}[/AUROSTRAND]',
     'x'.repeat(9000),
-    '[AURORA]',
-    '[/AURORA]',
+    '[AUROSTRAND]',
+    '[/AUROSTRAND]',
     Buffer.from([0xff, 0xfe, 0x00, 0x01]).toString('latin1'),
   ];
   const t0 = Date.now();

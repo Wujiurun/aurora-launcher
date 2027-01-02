@@ -18,18 +18,16 @@ const path = require('path');
 const net = require('net');
 const { EventEmitter } = require('events');
 const { spawn } = require('child_process');
-const { BASE_DIR } = require('../paths');
+const { SERVERS_DIR } = require('../paths');
 const { ensureDir, rmrf, readJson, writeJsonAtomic, pathExists } = require('../util/fs');
 const { downloadFile } = require('../util/net');
 const { formatBytes } = require('../util/fs');
-
-const SERVERS_DIR = path.join(BASE_DIR, 'servers');
 
 const PROPERTY_DEFAULTS = {
   'server-port': 25565,
   'online-mode': false,
   'max-players': 10,
-  motd: '极光启动器 · Aurora Server',
+  motd: 'Aurostrand · Server',
   gamemode: 'survival',
   difficulty: 'normal',
   'level-name': 'world',
@@ -203,14 +201,14 @@ class ServerManager extends EventEmitter {
 
     await fsp.writeFile(
       path.join(dir, 'eula.txt'),
-      `# 由极光启动器生成。继续运行本服务端即表示你同意 Minecraft EULA：https://aka.ms/MinecraftEULA\neula=true\n`,
+      `# 由 Aurostrand 生成。继续运行本服务端即表示你同意 Minecraft EULA：https://aka.ms/MinecraftEULA\neula=true\n`,
       'utf8'
     );
     const props = buildPropertiesText({
       'server-port': port,
       'online-mode': false,
       'max-players': Number(options.maxPlayers) || 10,
-      motd: String(options.motd || `极光 · ${name}`).slice(0, 100),
+      motd: String(options.motd || `Aurostrand · ${name}`).slice(0, 100),
       gamemode: options.gamemode || 'survival',
       difficulty: options.difficulty || 'normal',
     });
@@ -410,7 +408,17 @@ class ServerManager extends EventEmitter {
   async remove(id) {
     if (this.running.has(id)) await this.stop(id);
     const dir = this.dir(id);
-    await rmrf(dir);
+    let trashed = false;
+    try {
+      const { shell } = require('electron');
+      if (shell && typeof shell.trashItem === 'function') {
+        await shell.trashItem(dir);
+        trashed = true;
+      }
+    } catch {
+      trashed = false;
+    }
+    if (!trashed) await rmrf(dir);
     this.buffers.delete(id);
     this.logger.info(`服务器「${id}」已删除`);
     return true;

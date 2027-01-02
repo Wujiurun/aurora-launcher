@@ -18,9 +18,12 @@ const { detect: detectAria2, clearProbeCache: clearAria2Cache } = require('./lau
 const updater = require('./launcher/updater');
 const bundled = require('./launcher/bundled');
 const net = require('./util/net');
+const { isSafeVersionId } = require('./util/version-id');
 const { spawn } = require('child_process');
 const {
   DATA_DIR,
+  INSTANCES_DIR,
+  SERVERS_DIR,
   LOG_DIR,
   RUNTIME_DIR,
   LICENSES_DIR,
@@ -40,7 +43,18 @@ function wrapError(e) {
   return `${msg}${code}`;
 }
 
-/** 找到最近一次游戏运行日志：优先 aurora-*.log（含 stdout/stderr），没有则用 latest.log。 */
+function remapPathUnderRoot(value, fromRoot, toRoot) {
+  if (typeof value !== 'string' || !value || !path.isAbsolute(value)) return value;
+  const from = path.resolve(fromRoot);
+  const to = path.resolve(toRoot);
+  if (from === to) return value;
+  const resolved = path.resolve(value);
+  const rel = path.relative(from, resolved);
+  if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) return value;
+  return path.join(to, rel);
+}
+
+/** 找到最近一次游戏运行日志：优先 aurostrand-*.log（含 stdout/stderr），兼容旧 aurora-*.log，没有则用 latest.log。 */
 function findLatestGameLog(services) {
   const { config, launcher } = services;
   let status = null;
@@ -66,7 +80,7 @@ function findLatestGameLog(services) {
     for (const entry of entries) {
       if (!entry.isFile()) continue;
       const kind =
-        entry.name === 'latest.log' ? 'latest' : /^aurora-.*\.log$/i.test(entry.name) ? 'launch' : '';
+        entry.name === 'latest.log' ? 'latest' : /^(?:aurostrand|aurora)-.*\.log$/i.test(entry.name) ? 'launch' : '';
       if (!kind) continue;
       const file = path.join(dir, entry.name);
       let stat = null;
@@ -81,8 +95,8 @@ function findLatestGameLog(services) {
   if (!candidates.length) return null;
   const launches = candidates.filter((c) => c.kind === 'launch').sort((a, b) => b.mtime - a.mtime);
   const latest = candidates.filter((c) => c.kind === 'latest').sort((a, b) => b.mtime - a.mtime)[0];
-  // 运行中优先本次启动的 aurora 日志（含 stderr）；不在运行时显示最近一次真正写过的游戏日志
-  // （例如手动启动/其它启动器跑过游戏时，latest.log 可能比旧的 aurora 日志更新）。
+  // 运行中优先本次启动的 aurostrand 日志（含 stderr）；不在运行时显示最近一次真正写过的游戏日志
+  // （例如手动启动/其它启动器跑过游戏时，latest.log 可能比旧的 aurostrand 日志更新）。
   const chosen = status?.running ? launches[0] || latest : [...candidates].sort((a, b) => b.mtime - a.mtime)[0];
   if (!chosen) return null;
   return { ...chosen, versionId };
@@ -95,9 +109,9 @@ function latestGameLogData(services, lines = 300) {
   }
   const data = diagnostics.tailLog(Math.max(1, Math.min(2000, Number(lines) || 300)), info.file);
   if (info.kind === 'launch') {
-    // 去掉 aurora 日志头部的启动参数行，避免几万字符的 args 刷屏。
+    // 去掉 aurostrand 日志头部的启动参数行，避免几万字符的 args 刷屏。
     data.lines = data.lines.filter(
-      (l) => !/^# (Aurora Launcher launch log|version:|java:|args:)/.test(l.text)
+      (l) => !/^# (Aurostrand launch log|Aurora Launcher launch log|version:|java:|args:)/.test(l.text)
     );
   }
   return { ...data, kind: info.kind, versionId: info.versionId };
@@ -109,6 +123,8 @@ class IpcController {
     this.windows = windows;
     this.staticServer = staticServer;
     this.installTask = null;
+    // 当前安装/修复任务的取消开关（AbortController）；与 installTask 同生命周期。
+    this.installAbort = null;
     this._sourceMeasure = null;
     this._modpackBusy = false;
     this._announcedServer = null;
@@ -144,13 +160,41 @@ class IpcController {
   }
   /**
    * 切换数据目录时，把大头数据复制到新目录。
-   * 只搬已知的数据子目录：data / .minecraft / servers / backups，避免把工程或 node_modules 也拷过去。
+   * 搬已知的数据子目录（data / .minecraft / instances / servers / backups）以及配置里指向当前数据根的自定义
+   * gameDir / 实例目录，避免把工程或 node_modules 也拷过去。
    */
   async _copyDataRoot(target) {
-    for (const name of ['data', '.minecraft', 'servers', 'backups']) {
-      const src = path.join(BASE_DIR, name);
-      if (!fs.existsSync(src)) continue;
-      const dest = path.join(target, name);
+    const current = path.resolve(BASE_DIR);
+    const sources = [];
+    const add = (src, rel) => {
+      if (!src || !fs.existsSync(src)) return;
+      const resolved = path.resolve(src);
+      if (sources.some((x) => x.src === resolved)) return;
+      sources.push({ src: resolved, rel });
+    };
+    // 当前实际生效的四个目录（可能来自安装器写入的 bootstrap.paths，也可能来自默认子目录）。
+    add(DATA_DIR, 'data');
+    add(INSTANCES_DIR, 'instances');
+    add(SERVERS_DIR, 'servers');
+    add(path.join(current, 'backups'), 'backups');
+    const config = this.services?.config;
+    if (config) {
+      add(config.get('gameDir'), '.minecraft');
+    }
+    // 数据根内的自定义顶层目录（旧版顶层目录复制逻辑的兼容）：
+    // 如果实例目录/游戏目录不在标准位置，仍把它们作为顶层目录带到新根。
+    const addTopLevel = (value) => {
+      if (typeof value !== 'string' || !path.isAbsolute(value)) return;
+      const rel = path.relative(current, path.resolve(value));
+      if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) return;
+      const top = rel.split(path.sep)[0];
+      add(path.join(current, top), top);
+    };
+    if (config) {
+      for (const dir of Object.values(config.get('instanceGameDirs') || {})) addTopLevel(dir);
+    }
+    for (const { src, rel } of sources) {
+      const dest = path.join(target, rel);
       await fsp.cp(src, dest, { recursive: true, force: false, errorOnExist: false });
     }
   }
@@ -222,6 +266,7 @@ class IpcController {
     const runModpackTask = async (fn) => {
       if (this._modpackBusy) throw new Error('已有整合包导入/导出任务在进行，请稍候');
       if (this.installTask) throw new Error('已有版本安装任务在进行，请稍候再导入/导出整合包');
+      if (launcher.isRunning()) throw new Error('游戏正在运行，先关掉游戏再导入/导出整合包');
       this._modpackBusy = true;
       try {
         return await fn();
@@ -278,6 +323,10 @@ class IpcController {
       if (!path.isAbsolute(dir)) throw new Error('数据目录必须是绝对路径');
       if (dir.toLowerCase() === current.toLowerCase()) throw new Error('和当前数据目录一样，不用切换');
       if (isInside(dir, current) || isInside(current, dir)) throw new Error('新旧数据目录不能互相包含，换一个独立目录');
+      const currentPaths = getPaths();
+      if (!currentPaths.portableDir && currentPaths.installDir && isInside(currentPaths.installDir, dir)) {
+        throw new Error('数据目录不能放在安装目录里：覆盖更新安装包时会把它清掉；请选安装目录外的独立目录');
+      }
       if (!isWritableDir(dir)) throw new Error('这个目录不可写，换一个盘或目录');
       const migrate = Boolean(options && options.migrate);
       let empty = true;
@@ -289,10 +338,30 @@ class IpcController {
       if (!empty && !migrate) throw new Error('目标目录不是空的：换一个空目录，或者勾选「把现有数据复制过去」');
       fs.mkdirSync(dir, { recursive: true });
       if (migrate) {
+        const oldGame = path.resolve(config.get('gameDir'));
+        const oldInstances = path.resolve(INSTANCES_DIR);
         await this._copyDataRoot(dir);
+        config.update((data) => {
+          if (typeof data.gameDir === 'string' && path.resolve(data.gameDir) === oldGame) {
+            data.gameDir = path.join(dir, '.minecraft');
+          }
+          if (data.instanceGameDirs && typeof data.instanceGameDirs === 'object') {
+            for (const [versionId, instanceDir] of Object.entries(data.instanceGameDirs)) {
+              if (isInside(oldInstances, instanceDir)) {
+                data.instanceGameDirs[versionId] = path.join(
+                  dir,
+                  'instances',
+                  path.relative(oldInstances, path.resolve(instanceDir))
+                );
+              } else {
+                data.instanceGameDirs[versionId] = remapPathUnderRoot(instanceDir, current, dir);
+              }
+            }
+          }
+        });
       }
       const oldDefaultGame = path.join(current, '.minecraft');
-      if (path.resolve(config.get('gameDir')).toLowerCase() === oldDefaultGame.toLowerCase()) {
+      if (!migrate && path.resolve(config.get('gameDir')).toLowerCase() === oldDefaultGame.toLowerCase()) {
         config.update((data) => {
           data.gameDir = path.join(dir, '.minecraft');
         });
@@ -309,6 +378,69 @@ class IpcController {
       gameDir: path.resolve(config.get('gameDir')),
       instanceGameDirs: config.get('instanceGameDirs') || {},
     }));
+
+    this._handle('instance:list', async () => {
+      const list = [];
+      const seen = new Set();
+      const add = async (dir, mappedFor) => {
+        if (!dir) return;
+        const abs = path.resolve(String(dir));
+        if (seen.has(abs)) return;
+        if (!fs.existsSync(abs)) return;
+        seen.add(abs);
+        let meta = {};
+        try {
+          meta = JSON.parse(await fsp.readFile(path.join(abs, '.aurora-pack.json'), 'utf8'));
+        } catch {
+          meta = {};
+        }
+        let label = meta.name || path.basename(abs);
+        try {
+          const packs = (await fsp.readdir(path.join(abs, 'pack')))
+            .filter((n) => /\.mrpack$/i.test(n))
+            .sort();
+          if (packs.length) label = packs[packs.length - 1].replace(/\.mrpack$/i, '');
+        } catch {
+          /* 没 pack 目录就退回名字 */
+        }
+        list.push({
+          dir: abs,
+          label,
+          name: meta.name || path.basename(abs),
+          versionId: String(meta.versionId || mappedFor || ''),
+          packVersion: meta.packVersion || '',
+          mapped: mappedFor || '',
+          current: Boolean(mappedFor) ? Boolean((config.get('selectedVersionId') || '') === mappedFor) : false,
+        });
+      };
+      try {
+        for (const d of await fsp.readdir(INSTANCES_DIR, { withFileTypes: true })) {
+          if (d.isDirectory()) await add(path.join(INSTANCES_DIR, d.name));
+        }
+      } catch {
+        /* instances 目录不存在 */
+      }
+      const map = config.get('instanceGameDirs') || {};
+      for (const [vid, dir] of Object.entries(map)) await add(dir, vid);
+      return { selectedVersionId: config.get('selectedVersionId') || '', list };
+    });
+    this._handle('instance:use', async (event, dir) => {
+      const abs = path.resolve(String(dir || ''));
+      if (!abs || !fs.existsSync(abs)) throw new Error('实例目录不存在');
+      let meta = {};
+      try {
+        meta = JSON.parse(await fsp.readFile(path.join(abs, '.aurora-pack.json'), 'utf8'));
+      } catch {
+        meta = {};
+      }
+      const versionId = String(meta.versionId || '');
+      if (!versionId) throw new Error('这个目录不是整合包实例（缺少 .aurora-pack.json 的版本信息）');
+      setInstance(config, versionId, abs);
+      config.update((data) => {
+        data.selectedVersionId = versionId;
+      });
+      return { versionId, dir: abs };
+    });
     this._handle('instance:choose-dir', async (event, versionId) => {
       const result = await dialog.showOpenDialog(this.windows.getMainWindow(), {
         title: '选择这个版本的独立游戏目录',
@@ -328,7 +460,7 @@ class IpcController {
       const file = path.join(LICENSES_DIR, 'manifest.json');
       const data = await readJson(file, null);
       if (!data) {
-        return { project: { name: '极光启动器' }, components: [], missing: true };
+        return { project: { name: 'Aurostrand' }, components: [], missing: true };
       }
       return data;
     });
@@ -512,6 +644,37 @@ class IpcController {
     this._handle('updater:apply', async (event, filePath) => {
       const target = String(filePath || '');
       if (!target || !fs.existsSync(target)) throw new Error('更新包不存在，请重新下载');
+      const targetAbs = path.resolve(target);
+      const updatesDir = path.join(app.getPath('userData'), 'updates');
+      if (!isInside(updatesDir, targetAbs)) {
+        throw new Error('更新包不在启动器下载目录内，拒绝安装；请在设置里重新检查并下载更新');
+      }
+      const st = await fsp.stat(targetAbs).catch(() => null);
+      if (!st || !st.isFile()) throw new Error('更新包不是有效文件，请重新下载');
+      const verified = await updater.verifyDownloaded(targetAbs);
+      if (!verified.ok) throw new Error(verified.error || '更新包校验失败，请重新下载');
+      // 先把正在跑的本地服务器停掉，避免更新时文件/世界被占用
+      try {
+        const svc = this.services || {};
+        if (svc.servers && svc.servers.running && typeof svc.servers.stop === 'function') {
+          for (const id of [...svc.servers.running.keys()]) {
+            await svc.servers.stop(id).catch(() => {});
+          }
+        }
+      } catch {
+        /* 停服失败不阻塞更新提示 */
+      }
+      const currentPaths = getPaths();
+      if (
+        !currentPaths.portableDir &&
+        currentPaths.installDir &&
+        currentPaths.dataRoot &&
+        isInside(currentPaths.installDir, currentPaths.dataRoot)
+      ) {
+        throw new Error(
+          '数据目录还在安装目录内，继续静默更新会清空版本和记录。请先在「设置 → 存储位置」把数据目录迁到安装目录外，再更新'
+        );
+      }
       // Linux AppImage：和 Windows 的 /S 静默安装对齐 —— 原子替换当前 AppImage 再重启自己。
       if (platform.isLinux && process.env.APPIMAGE) {
         const staged = updater.applyAppImageUpdate({ target, appImage: process.env.APPIMAGE });
@@ -557,30 +720,64 @@ class IpcController {
     this._handle('versions:install', async (event, options) => {
       if (this.installTask) throw new Error('已经有一个安装任务在进行了，请等它完成');
       if (this._modpackBusy) throw new Error('整合包导入/导出正在进行，请稍后再安装版本');
+      if (launcher.isRunning()) throw new Error('游戏正在运行，先关掉游戏再安装或修复版本');
       const { kind = 'vanilla', mcVersion, loaderVersion = '' } = options || {};
-      if (!/^[A-Za-z0-9._-]+$/.test(String(mcVersion || ''))) throw new Error('版本名不合法');
+      if (!isSafeVersionId(mcVersion)) throw new Error('版本名不合法');
       this.installTask = { kind, mcVersion };
       this.windows.sendToMain('install:started', this.installTask);
+      const controller = new AbortController();
+      this.installAbort = controller;
       try {
         let id;
-        if (kind === 'vanilla') id = await installer.installVanilla(mcVersion);
-        else if (kind === 'fabric') id = await installer.installFabric(mcVersion, { loaderVersion });
-        else if (kind === 'forge') id = await installer.installForge(mcVersion, { loaderVersion });
+        const signal = controller.signal;
+        if (kind === 'vanilla') id = await installer.installVanilla(mcVersion, { signal });
+        else if (kind === 'fabric') id = await installer.installFabric(mcVersion, { loaderVersion, signal });
+        else if (kind === 'forge') id = await installer.installForge(mcVersion, { loaderVersion, signal });
         else throw new Error('未知的安装类型');
         this.installTask.id = id;
         this.windows.sendToMain('install:done', { ...this.installTask, id });
         return { id };
+      } catch (e) {
+        const cancelled = controller.signal.aborted;
+        this.windows.sendToMain('install:error', {
+          ...this.installTask,
+          id: this.installTask?.id || '',
+          error: cancelled ? '已取消' : e.message,
+          cancelled,
+        });
+        throw cancelled ? new Error('已取消') : e;
       } finally {
         this.installTask = null;
+        this.installAbort = null;
       }
+    });
+    this._handle('versions:cancel', async () => {
+      if (!this.installTask || !this.installAbort) return { cancelled: false };
+      this.installAbort.abort();
+      return { cancelled: true };
     });
     this._handle('versions:remove', async (event, id) => {
       if (this.installTask) throw new Error('安装进行中，不能删除版本');
       if (launcher.isRunning() && launcher.status().versionId === id) throw new Error('这个版本正在运行');
       const dir = versions.versionDir(id);
       if (!isInside(versions.versionsDir, dir)) throw new Error('路径不合法');
-      await rmrf(dir);
-      removeInstance(config, id);
+      // 与界面承诺一致：版本文件进回收站；失败（例如回收站不可用）才退回直接删除。
+      let trashed = false;
+      if (shell?.trashItem) {
+        try {
+          await shell.trashItem(dir);
+          trashed = true;
+        } catch {
+          /* 退回 rmrf */
+        }
+      }
+      if (!trashed) await rmrf(dir);
+      // 隔离实例目录通常独立于版本目录：保留映射，重装同版本后存档/Mod 仍能接回来；
+      // 只有映射已经失效（目录不存在，或本来就在被删的版本目录里）才清掉。
+      const instanceDir = (config.get('instanceGameDirs') || {})[id];
+      if (instanceDir && (!fs.existsSync(instanceDir) || isInside(dir, instanceDir))) {
+        removeInstance(config, id);
+      }
       if (config.get('selectedVersionId') === id) {
         config.update((data) => {
           data.selectedVersionId = '';
@@ -590,14 +787,28 @@ class IpcController {
     });
     this._handle('versions:repair', async (event, id) => {
       if (this.installTask) throw new Error('安装进行中');
+      if (this._modpackBusy) throw new Error('整合包导入/导出进行中，稍后再修复');
+      if (launcher.isRunning()) throw new Error('游戏正在运行，先关掉游戏再修复版本');
       this.installTask = { kind: 'repair', mcVersion: id };
       this.windows.sendToMain('install:started', this.installTask);
+      const controller = new AbortController();
+      this.installAbort = controller;
       try {
-        await installer.ensureReady(id, { force: false });
+        // 修复时强制按 sha1 复核已存在文件（不只看“文件在不在”）
+        await installer.ensureReady(id, { force: true, signal: controller.signal });
         this.windows.sendToMain('install:done', { ...this.installTask, id });
         return true;
+      } catch (e) {
+        const cancelled = controller.signal.aborted;
+        this.windows.sendToMain('install:error', {
+          ...this.installTask,
+          error: cancelled ? '已取消' : e.message,
+          cancelled,
+        });
+        throw cancelled ? new Error('已取消') : e;
       } finally {
         this.installTask = null;
+        this.installAbort = null;
       }
     });
     this._handle('versions:open-folder', async (event, id) => {
@@ -607,7 +818,9 @@ class IpcController {
     });
     this._handle('versions:meta', async (event, id) => versions.installInfo(id));
     this._handle('launch:start', async (event, versionId, options = {}) => {
-      if (!/^[A-Za-z0-9._-]+$/.test(String(versionId || ''))) throw new Error('版本名不合法');
+      if (!isSafeVersionId(versionId)) throw new Error('版本名不合法');
+      if (this.installTask) throw new Error('正在安装/修复版本，等完成后再启动游戏');
+      if (this._modpackBusy) throw new Error('正在导入/导出整合包，稍后再启动游戏');
       const result = await launcher.launch(versionId, {
         server: options.server || null,
         demo: Boolean(options.demo),

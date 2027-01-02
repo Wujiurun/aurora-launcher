@@ -96,7 +96,7 @@ test('端口占用检测', async () => {
 const firewall = require('../src/main/launcher/firewall');
 
 test('防火墙规则名按端口区分', () => {
-  assert.equal(firewall.ruleName(25565), 'Aurora Launcher server 25565');
+  assert.equal(firewall.ruleName(25565), 'Aurostrand server 25565');
   assert.notEqual(firewall.ruleName(25565), firewall.ruleName(25566));
   // 端口校验在 build*Args 和 open/close 里做
   assert.throws(() => firewall.buildDeleteArgs(0), /端口/);
@@ -109,7 +109,7 @@ test('防火墙 netsh 参数正确（按端口放行 TCP 入站）', () => {
     'firewall',
     'add',
     'rule',
-    'name=Aurora Launcher server 25565',
+    'name=Aurostrand server 25565',
     'dir=in',
     'action=allow',
     'protocol=TCP',
@@ -123,7 +123,7 @@ test('防火墙 netsh 参数正确（按端口放行 TCP 入站）', () => {
     'firewall',
     'delete',
     'rule',
-    'name=Aurora Launcher server 25565',
+    'name=Aurostrand server 25565',
   ]);
   assert.throws(() => firewall.buildAddArgs(70000), /端口/);
   assert.throws(() => firewall.buildAddArgs('abc'), /端口/);
@@ -131,7 +131,7 @@ test('防火墙 netsh 参数正确（按端口放行 TCP 入站）', () => {
 
 test('解析 netsh 输出里的本地端口', () => {
   const zh = [
-    '规则名称:                            Aurora Launcher server 25565',
+    '规则名称:                            Aurostrand server 25565',
     '----------------------------------------------------------------------',
     '已启用:                              是',
     '方向:                                入',
@@ -141,7 +141,7 @@ test('解析 netsh 输出里的本地端口', () => {
   ].join('\n');
   assert.deepEqual(firewall.parseLocalPorts(zh), ['25565']);
 
-  const en = ['Rule Name:  Aurora Launcher server 25565', 'LocalPort:  25565', 'Protocol:   TCP'].join('\r\n');
+  const en = ['Rule Name:  Aurostrand server 25565', 'LocalPort:  25565', 'Protocol:   TCP'].join('\r\n');
   assert.deepEqual(firewall.parseLocalPorts(en), ['25565']);
 
   // 多端口 / 范围

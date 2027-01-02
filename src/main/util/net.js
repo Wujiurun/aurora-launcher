@@ -14,7 +14,7 @@ const { Transform } = require('stream');
 const { pipeline } = require('stream/promises');
 const { ensureDir, readJson, writeJsonAtomic, pathExists } = require('./fs');
 
-const USER_AGENT = 'AuroraLauncher/1.0 (Minecraft Java Edition launcher)';
+const USER_AGENT = 'Aurostrand/1.0 (Minecraft Java Edition launcher)';
 
 // ---- 全局下载统计：给渲染层的「分块进度」浮层提供速度/剩余/并发 ----
 const transfers = new Map();
@@ -502,6 +502,42 @@ function classifyDownloadUrl(rawUrl) {
     return { kind: 'maven', path };
   }
   return { kind: 'other', path };
+}
+
+/**
+ * 有些镜像（BMCLAPI/HKMC 布局）返回的 version_manifest 里，版本 JSON 的 url 已经改写成它自己的域名；
+ * 这种 URL 不是官方域名，classifyDownloadUrl 认不出来，候选源只剩它自己——镜像缺某个快照（如
+ * 25w14craftmine）时就直接 404，不会回退官方。这里把镜像 URL 还原成官方 URL，再走正常的换源逻辑。
+ */
+function toOfficialUrl(rawUrl) {
+  let u;
+  try {
+    u = new URL(rawUrl);
+  } catch {
+    return '';
+  }
+  const defs = getSourceDefs(customMirrorUrl);
+  const origin = u.origin.toLowerCase();
+  for (const def of defs) {
+    if (!def.base || def.layout !== 'bmclapi') continue;
+    let b;
+    try {
+      b = new URL(def.base);
+    } catch {
+      continue;
+    }
+    if (b.origin.toLowerCase() !== origin) continue;
+    let p = u.pathname;
+    const basePath = b.pathname.replace(/\/+$/, '');
+    if (basePath && p.startsWith(basePath + '/')) p = p.slice(basePath.length);
+    if (p.startsWith('/maven/')) return 'https://libraries.minecraft.net' + p.slice('/maven'.length) + u.search;
+    if (p.startsWith('/assets/')) return 'https://resources.download.minecraft.net' + p.slice('/assets'.length) + u.search;
+    if (p.startsWith('/v1/packages/') || p.startsWith('/mc/') || p.startsWith('/v1/objects/')) {
+      return 'https://piston-meta.mojang.com' + p + u.search;
+    }
+    return '';
+  }
+  return '';
 }
 
 /** 一个源定义可以生成的一个或多个镜像地址（自定义源可能同时尝试两种布局）。 */
@@ -1556,6 +1592,7 @@ module.exports = {
   getDownloadSources,
   sourceLabel,
   classifyDownloadUrl,
+  toOfficialUrl,
   measureSources,
   measureDownloadUrl,
   mirrorUrl,

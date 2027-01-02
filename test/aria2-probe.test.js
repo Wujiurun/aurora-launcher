@@ -12,7 +12,7 @@ const aria2 = require('../src/main/launcher/aria2');
 
 test('detect：中文输出的 aria2（aria2 版本 1.37.0）也能识别，不再退回内置引擎', async (t) => {
   if (process.platform === 'win32') return t.skip('用 shell 脚本伪造 aria2c 只在类 Unix 上跑');
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-aria2-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aurostrand-aria2-'));
   try {
     const fake = path.join(dir, 'aria2c');
     fs.writeFileSync(fake, '#!/bin/sh\nprintf "aria2 版本 1.37.0\\n\\nCopyright (C) 2006, 2019 Tatsuhiro Tsujikawa\\n"\nexit 0\n');

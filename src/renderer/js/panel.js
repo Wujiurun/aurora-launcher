@@ -8,7 +8,7 @@
 
 import { Sparkline } from './ui/stream.js';
 
-const api = window.aurora;
+const api = window.aurostrand;
 const params = new URLSearchParams(location.search);
 const kind = params.get('kind') || 'status';
 const byId = (id) => document.getElementById(id);
@@ -125,7 +125,7 @@ function demoStatus() {
     memFree: 33111314432 * 0.58,
     load1: 1.6,
     cores: 8,
-    hostname: 'aurora-deck',
+    hostname: 'aurostrand-deck',
     platform: 'linux',
     arch: 'x64',
     model: 'Intel Core Ultra 7 355',
@@ -333,7 +333,7 @@ async function tickTele() {
 }
 
 /* ───────────── 游戏日志（独立窗口） ─────────────
- * 显示最近一次 Minecraft 运行的输出（实例 logs 下的 aurora-*.log / latest.log）。
+ * 显示最近一次 Minecraft 运行的输出（实例 logs 下的 aurostrand-*.log / latest.log）。
  * 启动器自己的 launcher.log 在「软件日志」。
  */
 
@@ -409,7 +409,7 @@ async function renderApp() {
     info = null;
   }
   info = info || {
-    version: '1.0.0',
+    version: '1.0.1',
     electron: '—',
     chrome: '—',
     node: '—',
@@ -467,7 +467,7 @@ function wireWindowControls() {
 function boot() {
   byId('pnl-title').textContent = TITLES[kind] || '面板';
   byId('pnl-kind').textContent = KINDS[kind] || 'PANEL';
-  document.title = `${TITLES[kind] || '面板'} · 极光启动器`;
+  document.title = `${TITLES[kind] || '面板'} · Aurostrand`;
   wireWindowControls();
 
   if (kind === 'status') {

@@ -55,7 +55,7 @@ test('解析 netstat -e 的收发字节（英文 / 中文输出）', () => {
 });
 
 test('tailLog 只取最后 N 行且能解析级别', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-log-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aurostrand-log-'));
   const file = path.join(dir, 'launcher.log');
   const lines = [];
   for (let i = 0; i < 50; i += 1) {
@@ -76,12 +76,12 @@ test('tailLog 对不存在的文件给空结果而不是抛错', () => {
 });
 
 test('tailLog 能解析游戏日志的 [时间] [线程/级别] 格式', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-gamelog-'));
-  const file = path.join(dir, 'aurora.log');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aurostrand-gamelog-'));
+  const file = path.join(dir, 'aurostrand.log');
   fs.writeFileSync(
     file,
     [
-      '# Aurora Launcher launch log',
+      '# Aurostrand launch log',
       '[22:27:06] [main/INFO] [mixin/]: SpongePowered MIXIN ready',
       '[22:27:29] [main/WARN] [ne.mi.fm.lo.mo.ModFileParser/LOADING]: missing mods.toml',
       '[22:27:38] [Render thread/ERROR] [minecraft/Minecraft]: boom',

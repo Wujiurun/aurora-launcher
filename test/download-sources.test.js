@@ -187,7 +187,7 @@ test('自动模式按测速结果把最快的依赖源排在最前面', () => {
 });
 
 test('自定义下载源写入配置后重新载入仍然存在（自动保存）', () => {
-  const file = path.join(os.tmpdir(), `aurora-download-source-${process.pid}-${Date.now()}.json`);
+  const file = path.join(os.tmpdir(), `aurostrand-download-source-${process.pid}-${Date.now()}.json`);
   try {
     const cfg = new ConfigStore(file);
     cfg.update((data) => {
@@ -208,7 +208,7 @@ test('超长或非 http(s) 的自定义地址不会被保存', () => {
 });
 
 test('清空自定义地址时配置自动回退 auto，非法地址不会保存', () => {
-  const file = path.join(os.tmpdir(), `aurora-download-source-${process.pid}-${Date.now()}-2.json`);
+  const file = path.join(os.tmpdir(), `aurostrand-download-source-${process.pid}-${Date.now()}-2.json`);
   try {
     const cfg = new ConfigStore(file);
     cfg.update((data) => {
@@ -287,7 +287,7 @@ test('分片下载会跳过对 Range 回 200 的源，改用支持 206 的候选
   });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address();
-  const dest = path.join(os.tmpdir(), `aurora-segment-fallback-${process.pid}-${Date.now()}.bin`);
+  const dest = path.join(os.tmpdir(), `aurostrand-segment-fallback-${process.pid}-${Date.now()}.bin`);
   try {
     const result = await net.downloadFileSegmented(`http://127.0.0.1:${port}/full`, dest, {
       size: data.length,
@@ -350,7 +350,7 @@ test('TaskPool 把 alternates 传给下载引擎：主地址失败后使用备�
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address();
   const base = `http://127.0.0.1:${port}`;
-  const dest = path.join(os.tmpdir(), `aurora-alt-${process.pid}-${Date.now()}.bin`);
+  const dest = path.join(os.tmpdir(), `aurostrand-alt-${process.pid}-${Date.now()}.bin`);
   try {
     const pool = new net.TaskPool(2);
     const result = await pool.run([

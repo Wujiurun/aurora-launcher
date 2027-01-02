@@ -53,6 +53,9 @@ function versionAtLeast(id, major, minor) {
 
 function findArtifactPath(lib) {
   if (lib.downloads?.artifact?.path) return lib.downloads.artifact.path;
+  // 只有 classifiers、没有主 jar 的库（如官方 1.8~1.12 的 jinput-platform）不进 classpath：
+  // 拼出来的 jinput-platform-2.0.5.jar 在官方库上不存在，本地库解压走的是 natives 路径。
+  if (lib.downloads?.classifiers && !lib.downloads?.artifact && !lib.url) return null;
   if (lib.name) return mavenToPath(lib.name);
   return null;
 }
@@ -132,8 +135,8 @@ function buildLaunchArgs({
     user_type: 'legacy',
     version_type: resolved.type || 'release',
     natives_directory: nativesDir,
-    launcher_name: 'AuroraLauncher',
-    launcher_version: app?.getVersion ? app.getVersion() : '1.0.0',
+    launcher_name: 'Aurostrand',
+    launcher_version: app?.getVersion ? app.getVersion() : '1.0.1',
     classpath,
     classpath_separator: path.delimiter,
     library_directory: librariesDir,
@@ -177,7 +180,7 @@ function buildLaunchArgs({
     jvm.push(`-Djava.library.path=${nativesDir}`);
   }
   if (!jvm.some((a) => a.startsWith('-Dminecraft.launcher.brand'))) {
-    jvm.push('-Dminecraft.launcher.brand=AuroraLauncher');
+    jvm.push('-Dminecraft.launcher.brand=Aurostrand');
   }
   if (!jvm.some((a) => a.startsWith('-Dminecraft.launcher.version'))) {
     jvm.push(`-Dminecraft.launcher.version=${vars.launcher_version}`);
@@ -347,9 +350,9 @@ class GameLauncher extends EventEmitter {
     const logDir = path.join(gameDir, 'logs');
     await ensureDir(logDir);
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-    const logPath = path.join(logDir, `aurora-${stamp}.log`);
+    const logPath = path.join(logDir, `aurostrand-${stamp}.log`);
     this._logStream = fs.createWriteStream(logPath, { flags: 'a' });
-    this._logStream.write(`# Aurora Launcher launch log\n# version: ${versionId}\n# java: ${javaInfo.path}\n# args: ${args.join(' ')}\n\n`);
+    this._logStream.write(`# Aurostrand launch log\n# version: ${versionId}\n# java: ${javaInfo.path}\n# args: ${args.join(' ')}\n\n`);
 
     const child = spawn(javaInfo.path, args, {
       cwd: gameDir,
@@ -387,14 +390,16 @@ class GameLauncher extends EventEmitter {
     try {
       const buf = await fsp.readFile(file);
       existing = readServersDat(buf);
-      await fsp.writeFile(`${file}.aurora-bak`, buf).catch(() => {});
+      await fsp.writeFile(`${file}.aurostrand-bak`, buf).catch(() => {});
     } catch {
       existing = [];
     }
-    const name = `极光 · ${server.address}`;
+    const name = `Aurostrand · ${server.address}`;
     const filtered = existing.filter((s) => s.ip !== server.address);
     const servers = [{ name, ip: server.address }, ...filtered].slice(0, 50);
-    await fsp.writeFile(file, writeServersDat(servers));
+    const tmp = `${file}.${process.pid}.tmp`;
+    await fsp.writeFile(tmp, writeServersDat(servers));
+    await fsp.rename(tmp, file);
   }
 
   _onOutput(chunk, source) {

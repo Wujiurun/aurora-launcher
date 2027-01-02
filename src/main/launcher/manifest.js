@@ -5,7 +5,8 @@ const fsp = fs.promises;
 const path = require('path');
 const { CACHE_DIR } = require('../paths');
 const { ensureDir, readJson, writeJsonAtomic, pathExists } = require('../util/fs');
-const { fetchJsonCached } = require('../util/net');
+const { fetchJsonCached, toOfficialUrl } = require('../util/net');
+const { isSafeVersionId } = require('../util/version-id');
 
 const MANIFEST_URL = 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.json';
 
@@ -63,7 +64,7 @@ class VersionService {
   }
 
   versionDir(id) {
-    if (!/^[A-Za-z0-9._-]+$/.test(String(id))) throw new Error(`版本名不合法：${id}`);
+    if (!isSafeVersionId(id)) throw new Error(`版本名不合法：${id}`);
     return path.join(this.versionsDir, id);
   }
 
@@ -98,7 +99,9 @@ class VersionService {
     const m = await this.manifest();
     const found = m.versions.find((v) => v.id === id);
     if (!found) throw new Error(`找不到版本「${id}」，可能已被 Mojang 移除`);
-    return found;
+    // 镜像清单里的版本 URL 可能被改写成镜像域名（缺快照时 404 不回退）——还原成官方 URL 再换源
+    const official = found.url ? toOfficialUrl(found.url) : '';
+    return official ? { ...found, url: official } : found;
   }
 
   async getRemoteJson(id) {

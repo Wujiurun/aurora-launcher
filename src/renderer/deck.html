@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="dark" />
-    <title>极光启动器 · DECK</title>
+    <title>Aurostrand · DECK</title>
     <link rel="stylesheet" href="./css/base.css" />
     <link rel="stylesheet" href="./css/app.css" />
     <link rel="stylesheet" href="./css/deck.css" />
@@ -71,7 +71,7 @@
             </svg>
           </span>
           <span class="brand-text">
-            <strong>AURORA</strong>
+            <strong>AUROSTRAND</strong>
             <em>DECK</em>
           </span>
           <span class="brand-sep"></span>
@@ -113,7 +113,7 @@
         <nav class="nav" id="nav"></nav>
         <div class="rail-foot">
           <div class="user-card" id="user-card" title="账号与设置"></div>
-          <div class="version-line">Aurora <span id="side-version">1.0.0</span> · DECK</div>
+          <div class="version-line">Aurostrand <span id="side-version">1.0.1</span> · DECK</div>
           <div class="hidden-telemetry">
             <span id="status-version">未选择版本</span>
             <span id="status-memory">4 GB</span>
@@ -168,7 +168,10 @@
     <div id="install-dock" class="install-dock" hidden>
       <div class="install-dock-head">
         <div class="install-dock-title"><span class="spinner"></span><span id="install-title">准备下载…</span></div>
-        <span id="install-percent">0%</span>
+        <div class="install-dock-actions">
+          <span id="install-percent">0%</span>
+          <button class="install-cancel" id="install-cancel" title="取消当前任务" hidden>取消</button>
+        </div>
       </div>
       <div class="progress-track"><div class="progress-fill" id="install-fill"></div></div>
       <div class="install-dock-sub" id="install-sub"></div>

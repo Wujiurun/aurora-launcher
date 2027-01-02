@@ -17,8 +17,9 @@ const crypto = require('crypto');
 const AdmZip = require('adm-zip');
 const { ensureDir, pathExists, readJson, rmrf } = require('../util/fs');
 const { TaskPool } = require('../util/net');
-const { slugify, instancePath, setInstance, removeInstance, resolveGameDir } = require('./instances');
+const { slugify, instanceDir, setInstance, removeInstance, resolveGameDir } = require('./instances');
 const { zipDirectory, unzipDirectory } = require('./archive');
+const { isSafeVersionId } = require('../util/version-id');
 
 const MAX_ENTRIES = 20000;
 const MAX_UNCOMPRESSED = 4 * 1024 * 1024 * 1024;
@@ -161,17 +162,6 @@ function safeHttpUrl(value) {
   return parsed.href;
 }
 
-function isSafeVersionId(value) {
-  const id = String(value || '');
-  return (
-    id.length > 0 &&
-    id.length <= 120 &&
-    /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(id) &&
-    !id.includes('..') &&
-    !id.endsWith('.')
-  );
-}
-
 async function findFullRoot(dir) {
   if (await pathExists(path.join(dir, 'aurora-full.json'))) return dir;
   let entries = [];
@@ -237,12 +227,14 @@ function classify(zip, meta) {
 }
 
 class ModpackManager {
-  constructor({ config, logger, shell, installer, dataRoot }) {
+  constructor({ config, logger, shell, installer, dataRoot, instancesDir = '', dataDir = '' }) {
     this.config = config;
     this.logger = logger;
     this.shell = shell;
     this.installer = installer;
     this.dataRoot = dataRoot;
+    this.instancesDir = instancesDir ? path.resolve(instancesDir) : path.join(dataRoot, 'instances');
+    this.dataDir = dataDir ? path.resolve(dataDir) : path.join(dataRoot, 'data');
   }
 
   async inspect(file) {
@@ -256,7 +248,7 @@ class ModpackManager {
   }
 
   uniqueInstanceDir(name) {
-    const base = instancePath(this.dataRoot, name);
+    const base = instanceDir(this.instancesDir, name);
     if (!fs.existsSync(base)) return base;
     for (let i = 2; i < 50; i += 1) {
       const candidate = `${base}-${i}`;
@@ -302,7 +294,9 @@ class ModpackManager {
       )
     );
     await ensureDir(path.dirname(path.resolve(targetZip)));
-    zip.writeZip(targetZip);
+    const tmpZip = `${path.resolve(targetZip)}.${process.pid}.tmp`;
+    zip.writeZip(tmpZip);
+    await fsp.rename(tmpZip, targetZip);
     this.logger.info(`导出实例：${versionId} (${gameDir}) -> ${targetZip}`);
     return { targetZip, gameDir, groups };
   }
@@ -407,7 +401,7 @@ class ModpackManager {
     const resolvedTarget = path.resolve(targetDir);
     const resolvedGame = path.resolve(gameDir);
     const resolvedBase = path.resolve(baseGameDir);
-    const resolvedRuntime = path.resolve(path.join(this.dataRoot, 'data', 'runtime'));
+    const resolvedRuntime = path.resolve(path.join(this.dataDir, 'runtime'));
     if (
       resolvedTarget.startsWith(resolvedGame + path.sep) ||
       resolvedTarget.startsWith(resolvedBase + path.sep) ||
@@ -444,7 +438,7 @@ class ModpackManager {
     }
 
     progress({ phase: 'full-export', percent: 55, label: '复制 Java 运行时…' });
-    const runtimeSrc = path.join(this.dataRoot, 'data', 'runtime');
+    const runtimeSrc = path.join(this.dataDir, 'runtime');
     const runtimeDirs = [];
     if (await pathExists(runtimeSrc)) {
       for (const entry of await fsp.readdir(runtimeSrc, { withFileTypes: true })) {
@@ -498,7 +492,7 @@ class ModpackManager {
       sourcePack: packEntries.length ? 'pack' : '',
       isolated: Boolean((this.config.get('instanceGameDirs') || {})[id]),
       exportedAt: new Date().toISOString(),
-      launcher: 'Aurora Launcher 1.0.0',
+      launcher: 'Aurostrand 1.0.1',
     };
     await fsp.writeFile(path.join(targetDir, 'aurora-full.json'), JSON.stringify(metadata, null, 2), 'utf8');
     progress({ phase: 'done', percent: 100, label: '完整环境导出完成' });
@@ -523,9 +517,9 @@ class ModpackManager {
     await ensureDir(path.dirname(target));
     let tempParent;
     try {
-      tempParent = await fsp.mkdtemp(path.join(path.dirname(target), '.aurora-full-export-'));
+      tempParent = await fsp.mkdtemp(path.join(path.dirname(target), '.aurostrand-full-export-'));
     } catch {
-      tempParent = await fsp.mkdtemp(path.join(os.tmpdir(), 'aurora-full-export-'));
+      tempParent = await fsp.mkdtemp(path.join(os.tmpdir(), 'aurostrand-full-export-'));
     }
     try {
       const exported = await this.exportFull(versionId, tempParent, {
@@ -534,8 +528,22 @@ class ModpackManager {
       });
       progress({ phase: 'full-export', percent: 85, label: '正在压缩完整整合包…' });
       await zipDirectory(exported.targetDir, partZip);
-      await fsp.rm(target, { force: true }).catch(() => {});
-      await fsp.rename(partZip, target);
+      // 不要先删旧 zip 再 rename：rename 失败时旧导出包会一起没。
+      // 先把旧文件改名成备份，新 zip 替换成功后再删备份；失败则恢复旧文件。
+      let backup = '';
+      if (await pathExists(target)) {
+        backup = `${target}.bak-${process.pid}-${Date.now()}`;
+        await fsp.rename(target, backup);
+      }
+      try {
+        await fsp.rename(partZip, target);
+      } catch (e) {
+        if (backup && (await pathExists(backup)) && !(await pathExists(target))) {
+          await fsp.rename(backup, target).catch(() => {});
+        }
+        throw e;
+      }
+      if (backup) await fsp.rm(backup, { force: true }).catch(() => {});
       progress({ phase: 'done', percent: 100, label: '完整整合包压缩完成' });
       this.logger.info(`导出完整整合包 zip：${versionId} -> ${target}`);
       const { targetDir, ...rest } = exported;
@@ -571,6 +579,16 @@ class ModpackManager {
     if (!meta || meta.format !== FULL_FORMAT) {
       throw new Error('不是完整环境导出目录（缺少 aurora-full.json）');
     }
+    // 完整环境会直接覆盖当前 libraries/assets/runtime；跨系统导入会把 Windows 的 Java 运行时
+    // 换成 Linux 的（反之亦然），之后游戏直接起不来。宁可明确拒绝，也不要“导入成功但坏了”。
+    if (meta.platform && String(meta.platform) !== process.platform) {
+      throw new Error(
+        `完整环境来自 ${meta.platform}，当前系统是 ${process.platform}，不能直接导入（会覆盖本地运行库和 Java 运行时）；请改用对应系统的完整包，或导入 .mrpack 重新下载`
+      );
+    }
+    if (meta.arch && String(meta.arch) !== process.arch) {
+      throw new Error(`完整环境架构是 ${meta.arch}，当前启动器是 ${process.arch}，不能直接导入`);
+    }
     const versionId = String(meta.versionId || '');
     if (!isSafeVersionId(versionId)) throw new Error('完整环境里的版本名不合法');
     const gameSrc = path.join(source, 'game');
@@ -586,39 +604,74 @@ class ModpackManager {
     if (!(await pathExists(instanceSrc))) throw new Error('完整环境缺少实例文件');
     const baseGameDir = path.resolve(this.config.get('gameDir'));
     await ensureDir(baseGameDir);
-    progress({ phase: 'full-import', percent: 3, label: '读取完整环境…' });
+    progress({ phase: 'full-import', percent: 3, label: '正在寻找并读取完整环境…' });
 
-    for (const name of ['versions', 'libraries', 'assets']) {
-      const from = path.join(gameSrc, name);
-      if (!(await pathExists(from))) {
-        if (name === 'versions') throw new Error('完整环境缺少 versions 目录');
-        continue;
+    // 共享目录（versions/libraries/assets/runtime）覆盖前先备份，中途失败就整体回滚；
+    // 成功后再删备份。这样“同平台完整环境导入”不会把原有版本/运行库弄坏。
+    const sharedBackupRoot = path.join(this.dataDir, 'import-backups', `full-${Date.now()}`);
+    const sharedTargets = [];
+    const rememberShared = async (to, rel) => {
+      if (!(await pathExists(to))) return;
+      const bk = path.join(sharedBackupRoot, rel);
+      await ensureDir(path.dirname(bk));
+      await fsp.cp(to, bk, { recursive: true, force: true });
+      sharedTargets.push({ to, rel });
+    };
+    const restoreShared = async () => {
+      for (const { to, rel } of sharedTargets) {
+        try {
+          await rmrf(to);
+          await fsp.cp(path.join(sharedBackupRoot, rel), to, { recursive: true, force: true });
+        } catch {
+          /* 尽力恢复 */
+        }
       }
-      progress({
-        phase: 'full-import',
-        percent: { versions: 15, libraries: 30, assets: 45 }[name],
-        label: `恢复 ${name}…`,
-      });
-      await fsp.cp(from, path.join(baseGameDir, name), { recursive: true, force: true });
-    }
+    };
+    const dropSharedBackup = async () => {
+      if (sharedTargets.length) await rmrf(sharedBackupRoot).catch(() => {});
+    };
 
-    progress({ phase: 'full-import', percent: 55, label: '恢复 Java 运行时…' });
     const runtimeFrom = path.join(source, 'runtime');
-    const runtimeTo = path.join(this.dataRoot, 'data', 'runtime');
+    const runtimeTo = path.join(this.dataDir, 'runtime');
     const runtimeDirs = [];
-    if (await pathExists(runtimeFrom)) {
-      for (const entry of await fsp.readdir(runtimeFrom, { withFileTypes: true })) {
-        if (!entry.isDirectory()) continue;
-        runtimeDirs.push(entry.name);
-        await fsp.cp(path.join(runtimeFrom, entry.name), path.join(runtimeTo, entry.name), {
-          recursive: true,
-          force: true,
+    try {
+      await rememberShared(path.join(baseGameDir, 'versions'), 'game/versions');
+      await rememberShared(path.join(baseGameDir, 'libraries'), 'game/libraries');
+      await rememberShared(path.join(baseGameDir, 'assets'), 'game/assets');
+      if (await pathExists(runtimeFrom)) await rememberShared(runtimeTo, 'runtime');
+
+      for (const name of ['versions', 'libraries', 'assets']) {
+        const from = path.join(gameSrc, name);
+        if (!(await pathExists(from))) {
+          if (name === 'versions') throw new Error('完整环境缺少 versions 目录');
+          continue;
+        }
+        progress({
+          phase: 'full-import',
+          percent: { versions: 15, libraries: 30, assets: 45 }[name],
+          label: `恢复 ${name}…`,
         });
+        await fsp.cp(from, path.join(baseGameDir, name), { recursive: true, force: true });
       }
+
+      progress({ phase: 'full-import', percent: 55, label: '恢复 Java 运行时…' });
+      if (await pathExists(runtimeFrom)) {
+        for (const entry of await fsp.readdir(runtimeFrom, { withFileTypes: true })) {
+          if (!entry.isDirectory()) continue;
+          runtimeDirs.push(entry.name);
+          await fsp.cp(path.join(runtimeFrom, entry.name), path.join(runtimeTo, entry.name), {
+            recursive: true,
+            force: true,
+          });
+        }
+      }
+    } catch (e) {
+      await restoreShared();
+      throw e;
     }
 
     progress({ phase: 'full-import', percent: 70, label: '恢复实例文件…' });
-    await ensureDir(path.join(this.dataRoot, 'instances'));
+    await ensureDir(this.instancesDir);
     const name = String(meta.name || versionId);
     const instanceDir = this.uniqueInstanceDir(name);
     let sourcePack = '';
@@ -668,9 +721,11 @@ class ModpackManager {
       await fsp.writeFile(metaFile, JSON.stringify(packMeta, null, 2), 'utf8');
     } catch (e) {
       await rmrf(instanceDir).catch(() => {});
+      await restoreShared();
       throw e;
     }
     setInstance(this.config, versionId, instanceDir);
+    await dropSharedBackup();
     progress({ phase: 'done', percent: 100, label: '完整环境导入完成' });
     this.logger.info(`导入完整环境：${name} -> ${instanceDir}（${versionId}）`);
     return {
@@ -690,9 +745,9 @@ class ModpackManager {
       if (typeof onProgress === 'function') onProgress(data);
     };
     const archive = path.resolve(String(zipFile || ''));
-    const tempDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'aurora-full-import-'));
+    const tempDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'aurostrand-full-import-'));
     try {
-      progress({ phase: 'full-import', percent: 1, label: '正在解压完整整合包…' });
+      progress({ phase: 'full-import', percent: 1, label: '正在解压完整整合包，寻找环境文件…' });
       await unzipDirectory(archive, tempDir);
       const root = await findFullRoot(tempDir);
       if (!root) throw new Error('压缩包里缺少 aurora-full.json，不是完整整合包');
@@ -734,7 +789,6 @@ class ModpackManager {
     // 2) 实例目录 + 登记隔离
     const instanceDir = this.uniqueInstanceDir(meta.name);
     await ensureDir(instanceDir);
-    setInstance(this.config, versionId, instanceDir);
 
     try {
       // 3) 整合包文件：先复用 .mrpack 同目录里已经下好的同名文件（校验 sha1/sha512），
@@ -745,7 +799,7 @@ class ModpackManager {
       let localDone = 0;
       const remaining = [];
       if (files.length) {
-        progress({ phase: 'local', percent: 20, label: `检查本机已有文件（${files.length} 个）…` });
+        progress({ phase: 'local', percent: 20, label: `正在寻找本机已有文件（${files.length} 个）…` });
         const localMatches = await findLocalFiles(file, files, { extraRoots: localSearchRoots });
         for (const item of files) {
           const rel = normalizeRelPath(item.path);
@@ -802,7 +856,7 @@ class ModpackManager {
           const pool = new TaskPool(concurrency, { aria2 });
           try {
             await pool.run(tasks, {
-              label: '下载整合包文件',
+          label: '正在寻找可用下载源并下载整合包文件…',
               onProgress: (p) => {
                 const current = Math.min(files.length, localReused + (Number(p.done) || 0));
                 const percent = Math.min(85, 20 + Math.round((current / files.length) * 65));
@@ -891,6 +945,9 @@ class ModpackManager {
         'utf8'
       );
 
+      // 全部文件落盘成功后才切换隔离映射；失败时旧版本/旧实例的映射保持不变，
+      // 不会出现“导入失败一次，原来能玩的实例入口也没了”。
+      setInstance(this.config, versionId, instanceDir);
       progress({ phase: 'done', percent: 100, label: `整合包 ${meta.name} 导入完成` });
       this.logger.info(`整合包导入完成：${meta.name} -> ${instanceDir}（${versionId}）`);
       return {
@@ -904,8 +961,7 @@ class ModpackManager {
         sourcePack,
       };
     } catch (e) {
-      // 失败就撤销隔离映射并清掉半成品，避免留下一个坏实例
-      removeInstance(this.config, versionId);
+      // 只清掉本次新建的半成品实例；原有隔离映射不在这里动。
       await rmrf(instanceDir).catch(() => {});
       throw e;
     }

@@ -12,7 +12,7 @@
  * 清单格式（UTF-8 JSON）：
  *   {
  *     "version": "1.0.1",
- *     "url": "https://example.com/AuroraLauncher-Setup-1.0.1.exe",
+ *     "url": "https://example.com/Aurostrand-Setup-1.0.1.exe",
  *     "sha256": "64 位十六进制",
  *     "size": 120000000,
  *     "notes": "修了什么",
@@ -25,6 +25,9 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { fetchJson, downloadFile, downloadFileSegmented, SEGMENT_MIN_FILE } = require('../util/net');
+
+// 已通过启动器下载并校验过的更新包：绝对路径 → sha256（updater:apply 时再次核对）
+const VERIFIED = new Map();
 
 const SHA256_RE = /^[a-f0-9]{64}$/i;
 const MAX_NOTES = 4000;
@@ -117,7 +120,7 @@ async function download({ manifest, destDir, timeout = 60000, onProgress = null,
   if (!manifest || !manifest.url) throw new Error('缺少更新清单');
   const dir = destDir || path.join(process.cwd(), 'updates');
   fs.mkdirSync(dir, { recursive: true });
-  // 更新包后缀按下载地址判断：Windows 仍是 AuroraLauncher-Setup-x.exe；
+  // 更新包后缀按下载地址判断：Windows 仍是 Aurostrand-Setup-x.exe；
   // Linux AppImage / deb 用对应后缀（AppImage 自更新要靠它认出 ELF 包）。
   let urlPath = '';
   try {
@@ -127,7 +130,7 @@ async function download({ manifest, destDir, timeout = 60000, onProgress = null,
   }
   const ext = /\.appimage$/i.test(urlPath) ? '.AppImage' : /\.deb$/i.test(urlPath) ? '.deb' : '.exe';
   const safeName =
-    ext === '.exe' ? `AuroraLauncher-Setup-${manifest.version}.exe` : `AuroraLauncher-${manifest.version}${ext}`;
+    ext === '.exe' ? `Aurostrand-Setup-${manifest.version}.exe` : `Aurostrand-${manifest.version}${ext}`;
   const dest = path.join(dir, safeName);
   // 更新包通常上百 MB：够大就走分片（多连接），小包仍用单连接，避免为小文件增加握手开销。
   // 以前固定单连接，弱网下单流几十 KB/s，一个安装包要等很久。
@@ -156,6 +159,7 @@ async function download({ manifest, destDir, timeout = 60000, onProgress = null,
     }
     throw new Error(`更新包大小不符：期望 ${manifest.size}，实际 ${size}`);
   }
+  VERIFIED.set(path.resolve(dest), actual);
   return { path: dest, size, sha256: actual };
 }
 
@@ -201,6 +205,19 @@ function applyAppImageUpdate({ target, appImage }) {
   }
 }
 
+async function verifyDownloaded(file) {
+  const abs = path.resolve(String(file || ''));
+  const expected = VERIFIED.get(abs);
+  if (!expected) return { ok: false, error: '更新包没有经过启动器下载校验，请重新下载' };
+  try {
+    const actual = await sha256File(abs);
+    if (actual !== expected) return { ok: false, error: '更新包内容已被改动，请重新下载' };
+    return { ok: true, sha256: actual };
+  } catch (e) {
+    return { ok: false, error: `读取更新包失败：${e.message}` };
+  }
+}
+
 module.exports = {
   compareVersions,
   normalizeManifest,
@@ -208,5 +225,6 @@ module.exports = {
   download,
   sha256File,
   applyAppImageUpdate,
+  verifyDownloaded,
   SHA256_RE,
 };

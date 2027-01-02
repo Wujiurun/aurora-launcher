@@ -259,7 +259,7 @@ export function renderMultiplayer(ctx) {
           <div class="section-head" style="margin:18px 0 8px"><div class="section-title">${icon('globe')}<h2>虚拟局域网 · EasyTier</h2></div><span class="hint" id="et-state">检测中…</span></div>
           <p class="card-desc" style="margin:0 0 8px">房间名 + 密码就是一张虚拟局域网；两台机器填同一组参数，跨网也能互相看见。需要 <code>easytier-core</code>（放 <code>tools/easytier/</code>）。</p>
           <div class="field-row">
-            <input class="input" id="et-room" placeholder="房间名，例如 aurora-home" />
+            <input class="input" id="et-room" placeholder="房间名，例如 aurostrand-home" />
             <input class="input" id="et-secret" type="password" placeholder="房间密码（可留空）" />
           </div>
           <div class="mp-address" style="margin-top:8px">
@@ -601,7 +601,7 @@ export function mountMultiplayer(root, ctx) {
       hostsEl.innerHTML = items || '<span class="hint">没有测到结果</span>';
     };
     try {
-      const cached = localStorage.getItem('aurora.netProbe');
+      const cached = localStorage.getItem('aurostrand.netProbe');
       if (cached) renderHosts(JSON.parse(cached));
     } catch {
       /* ignore */
@@ -610,7 +610,7 @@ export function mountMultiplayer(root, ctx) {
       .probe()
       .then((data) => {
         try {
-          localStorage.setItem('aurora.netProbe', JSON.stringify(data));
+          localStorage.setItem('aurostrand.netProbe', JSON.stringify(data));
         } catch {
           /* ignore */
         }

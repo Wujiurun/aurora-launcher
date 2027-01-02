@@ -29,14 +29,28 @@ function envDir(name, fallback) {
 
 /** 每用户配置目录：只放 config.json / bootstrap.json 这类小文件。 */
 function configHome() {
-  if (isWin) return path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'AuroraLauncher');
-  if (isMac) return path.join(os.homedir(), 'Library', 'Application Support', 'AuroraLauncher');
-  return envDir('XDG_CONFIG_HOME', path.join(os.homedir(), '.config')) + '/aurora-launcher';
+  if (isWin) return path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'Aurostrand');
+  if (isMac) return path.join(os.homedir(), 'Library', 'Application Support', 'Aurostrand');
+  return envDir('XDG_CONFIG_HOME', path.join(os.homedir(), '.config')) + '/aurostrand';
 }
 
 /** 打包版的默认数据根（程序目录不可写时兜底）。 */
 function dataHome() {
   if (isWin) return path.join(configHome(), 'data');
+  if (isMac) return path.join(os.homedir(), 'Library', 'Application Support', 'Aurostrand', 'data');
+  return path.join(envDir('XDG_DATA_HOME', path.join(os.homedir(), '.local', 'share')), 'aurostrand');
+}
+
+/** 改名（极光启动器 → Aurostrand）前的配置目录，只用于首次启动时迁移老用户数据。 */
+function legacyConfigHome() {
+  if (isWin) return path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'AuroraLauncher');
+  if (isMac) return path.join(os.homedir(), 'Library', 'Application Support', 'AuroraLauncher');
+  return envDir('XDG_CONFIG_HOME', path.join(os.homedir(), '.config')) + '/aurora-launcher';
+}
+
+/** 改名前的默认数据根。 */
+function legacyDataHome() {
+  if (isWin) return path.join(legacyConfigHome(), 'data');
   if (isMac) return path.join(os.homedir(), 'Library', 'Application Support', 'AuroraLauncher', 'data');
   return path.join(envDir('XDG_DATA_HOME', path.join(os.homedir(), '.local', 'share')), 'aurora-launcher');
 }
@@ -258,6 +272,8 @@ module.exports = {
   isMac,
   configHome,
   dataHome,
+  legacyConfigHome,
+  legacyDataHome,
   JAVA_BIN,
   JAVAW_BIN,
   ARIA2_BIN,

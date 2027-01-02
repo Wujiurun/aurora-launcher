@@ -105,7 +105,7 @@ ${versions.map((v) => `<option value="${esc(v.id)}">${esc(v.id)}</option>`).join
 </select>
 </label>
 <label>内存 MB<input class="input" id="srv-memory" value="2048" inputmode="numeric" /></label>
-<label>MOTD<input class="input" id="srv-motd" placeholder="极光 · 我的世界服务器" maxlength="100" /></label>
+<label>MOTD<input class="input" id="srv-motd" placeholder="Aurostrand · 我的世界服务器" maxlength="100" /></label>
 <label style="grid-column:1 / -1;display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line,#333);border-radius:8px">
 <input type="checkbox" id="srv-allow-commands" checked />
 <span>允许指令 <span class="hint">自动把房主设为管理员（OP）</span></span>

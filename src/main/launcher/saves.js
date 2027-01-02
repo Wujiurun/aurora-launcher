@@ -198,7 +198,9 @@ class SaveManager {
     const zip = new AdmZip();
     zip.addLocalFolder(dir);
     await ensureDir(path.dirname(targetZip));
-    zip.writeZip(targetZip);
+    const tmpZip = `${targetZip}.${process.pid}.tmp`;
+    zip.writeZip(tmpZip);
+    await fsp.rename(tmpZip, targetZip);
     this.logger.info(`导出存档：${dir} -> ${targetZip}`);
     return targetZip;
   }
@@ -216,7 +218,9 @@ class SaveManager {
     await ensureDir(path.dirname(target));
     const zip = new AdmZip();
     zip.addLocalFolder(this.dirs(versionId).savesDir);
-    zip.writeZip(target);
+    const tmp = `${target}.${process.pid}.tmp`;
+    zip.writeZip(tmp);
+    await fsp.rename(tmp, target);
     return target;
   }
 }

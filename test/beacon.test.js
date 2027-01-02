@@ -9,8 +9,8 @@ const silentLogger = { info() {}, warn() {}, error() {} };
 
 test('联机广播编码/解码往返', () => {
   const text = encodeBeacon({ id: 'abc12345', kind: 'voice', port: 25919, room: '7788', name: '我的房间' });
-  assert.ok(text.startsWith('[AURORA]'));
-  assert.ok(text.endsWith('[/AURORA]'));
+  assert.ok(text.startsWith('[AUROSTRAND]'));
+  assert.ok(text.endsWith('[/AUROSTRAND]'));
   const parsed = parseBeacon(text);
   assert.equal(parsed.id, 'abc12345');
   assert.equal(parsed.kind, 'voice');
@@ -27,10 +27,20 @@ test('广播缺少端口直接拒绝', () => {
 test('非法/无关的广播不被当成联机包', () => {
   assert.equal(parseBeacon(''), null);
   assert.equal(parseBeacon('[MOTD]x[/MOTD][AD]25565[/AD]'), null);
-  assert.equal(parseBeacon('[AURORA]{bad json}[/AURORA]'), null);
-  assert.equal(parseBeacon('[AURORA]{"v":2,"port":25565}[/AURORA]'), null);
+  assert.equal(parseBeacon('[AUROSTRAND]{bad json}[/AUROSTRAND]'), null);
+  assert.equal(parseBeacon('[AUROSTRAND]{"v":2,"port":25565}[/AUROSTRAND]'), null);
+  assert.equal(parseBeacon('[AUROSTRAND]{"v":1,"port":0}[/AUROSTRAND]'), null);
+  assert.equal(parseBeacon('[AUROSTRAND]{"v":1,"port":25565}'), null);
+});
+
+test('旧版 [AURORA] 广播仍能解析（新旧版本可以互相发现）', () => {
+  const legacy =
+    '[AURORA]{"v":1,"id":"old1","kind":"voice","port":25919,"room":"1234","name":"旧版"}' + '[/AURORA]';
+  const parsed = parseBeacon(legacy);
+  assert.equal(parsed.id, 'old1');
+  assert.equal(parsed.kind, 'voice');
+  assert.equal(parsed.port, 25919);
   assert.equal(parseBeacon('[AURORA]{"v":1,"port":0}[/AURORA]'), null);
-  assert.equal(parseBeacon('[AURORA]{"v":1,"port":25565}'), null);
 });
 
 test('超长字段被截断，不会撑爆广播包', () => {

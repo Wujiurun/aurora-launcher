@@ -1,6 +1,6 @@
 {
-  "appId": "cn.aurora.mclauncher",
-  "productName": "极光启动器",
+  "appId": "dev.aurostrand.launcher",
+  "productName": "Aurostrand",
   "directories": {
     "output": "release-arm64"
   },
@@ -20,6 +20,6 @@
     "icon": "build/icon.ico"
   },
   "portable": {
-    "artifactName": "AuroraLauncher-1.0.0-portable-arm64.exe"
+    "artifactName": "Aurostrand-1.0.1-portable-arm64.exe"
   }
 }

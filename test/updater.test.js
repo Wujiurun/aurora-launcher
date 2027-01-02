@@ -34,7 +34,7 @@ test('版本号比较：新版本才算可更新', () => {
 test('清单校验：缺 sha256 / 假链接 / 版本不变都按规则处理', () => {
   const good = {
     version: '1.0.1',
-    url: 'https://example.com/aurora.exe',
+    url: 'https://example.com/aurostrand.exe',
     sha256: 'a'.repeat(64),
     size: 2048,
     notes: '修下载',
@@ -70,12 +70,12 @@ test('download()：sha256 对得上才留下文件，对不上删掉并报错', 
   const data = crypto.randomBytes(4096);
   const sha = crypto.createHash('sha256').update(data).digest('hex');
   const { server, port } = await serve(data);
-  const dir = path.join(os.tmpdir(), `aurora-update-test-${process.pid}`);
+  const dir = path.join(os.tmpdir(), `aurostrand-update-test-${process.pid}`);
   try {
     const saved = await updater.download({
       manifest: {
         version: '9.9.9',
-        url: `http://127.0.0.1:${port}/aurora.exe`,
+        url: `http://127.0.0.1:${port}/aurostrand.exe`,
         sha256: sha,
         size: data.length,
       },
@@ -92,7 +92,7 @@ test('download()：sha256 对得上才留下文件，对不上删掉并报错', 
         updater.download({
           manifest: {
             version: '9.9.9',
-            url: `http://127.0.0.1:${port}/aurora.exe`,
+            url: `http://127.0.0.1:${port}/aurostrand.exe`,
             sha256: 'b'.repeat(64),
             size: data.length,
           },
@@ -100,7 +100,7 @@ test('download()：sha256 对得上才留下文件，对不上删掉并报错', 
         }),
       /校验失败/
     );
-    assert.ok(!fs.existsSync(path.join(bad, 'AuroraLauncher-Setup-9.9.9.exe')));
+    assert.ok(!fs.existsSync(path.join(bad, 'Aurostrand-Setup-9.9.9.exe')));
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
     server.close();
@@ -111,36 +111,37 @@ test('download()：Linux AppImage / deb 清单按链接后缀命名（Windows �
   const data = crypto.randomBytes(4096);
   const sha = crypto.createHash('sha256').update(data).digest('hex');
   const { server, port } = await serve(data);
-  const dir = path.join(os.tmpdir(), `aurora-update-name-${process.pid}`);
+  const dir = path.join(os.tmpdir(), `aurostrand-update-name-${process.pid}`);
   try {
     const appimage = await updater.download({
-      manifest: { version: '9.9.9', url: `http://127.0.0.1:${port}/AuroraLauncher-9.9.9.AppImage`, sha256: sha, size: data.length },
+      manifest: { version: '9.9.9', url: `http://127.0.0.1:${port}/Aurostrand-9.9.9.AppImage`, sha256: sha, size: data.length },
       destDir: dir,
     });
-    assert.equal(path.basename(appimage.path), 'AuroraLauncher-9.9.9.AppImage');
+    assert.equal(path.basename(appimage.path), 'Aurostrand-9.9.9.AppImage');
     const deb = await updater.download({
-      manifest: { version: '9.9.9', url: `http://127.0.0.1:${port}/aurora_9.9.9_amd64.deb`, sha256: sha, size: data.length },
+      manifest: { version: '9.9.9', url: `http://127.0.0.1:${port}/aurostrand_9.9.9_amd64.deb`, sha256: sha, size: data.length },
       destDir: dir,
     });
-    assert.equal(path.basename(deb.path), 'AuroraLauncher-9.9.9.deb');
+    assert.equal(path.basename(deb.path), 'Aurostrand-9.9.9.deb');
     const exe = await updater.download({
-      manifest: { version: '9.9.9', url: `http://127.0.0.1:${port}/aurora.exe`, sha256: sha, size: data.length },
+      manifest: { version: '9.9.9', url: `http://127.0.0.1:${port}/aurostrand.exe`, sha256: sha, size: data.length },
       destDir: dir,
     });
-    assert.equal(path.basename(exe.path), 'AuroraLauncher-Setup-9.9.9.exe');
+    assert.equal(path.basename(exe.path), 'Aurostrand-Setup-9.9.9.exe');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
     server.close();
   }
 });
 
-test('applyAppImageUpdate：ELF 更新包原子替换当前 AppImage 并保留可执行位；非 ELF 拒绝', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-appimage-'));
+test('applyAppImageUpdate：ELF 更新包原子替换当前 AppImage 并保留可执行位；非 ELF 拒绝', (t) => {
+  if (process.platform !== 'linux') return t.skip('AppImage 自更新仅 Linux 使用；Windows 上 chmod 语义不适用');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aurostrand-appimage-'));
   try {
-    const target = path.join(dir, 'AuroraLauncher-new.AppImage');
+    const target = path.join(dir, 'Aurostrand-new.AppImage');
     // 假 AppImage：ELF 魔数 + 占位内容
     fs.writeFileSync(target, Buffer.concat([Buffer.from([0x7f, 0x45, 0x4c, 0x46]), crypto.randomBytes(4096)]));
-    const appImage = path.join(dir, 'AuroraLauncher-1.0.0.AppImage');
+    const appImage = path.join(dir, 'Aurostrand-1.0.0.AppImage');
     fs.writeFileSync(appImage, Buffer.concat([Buffer.from([0x7f, 0x45, 0x4c, 0x46]), Buffer.alloc(2048, 1)]));
 
     const ok = updater.applyAppImageUpdate({ target, appImage });
@@ -148,7 +149,7 @@ test('applyAppImageUpdate：ELF 更新包原子替换当前 AppImage 并保留�
     assert.deepStrictEqual(fs.readFileSync(appImage), fs.readFileSync(target));
     assert.equal(fs.statSync(appImage).mode & 0o111, 0o111, '替换后的 AppImage 必须可执行');
 
-    const deb = path.join(dir, 'aurora.deb');
+    const deb = path.join(dir, 'aurostrand.deb');
     fs.writeFileSync(deb, crypto.randomBytes(4096));
     const bad = updater.applyAppImageUpdate({ target: deb, appImage });
     assert.equal(bad.ok, false);

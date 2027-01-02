@@ -9,7 +9,7 @@ const { Installer } = require('../src/main/launcher/installer');
 const { buildInputFile } = require('../src/main/launcher/aria2');
 
 test('依赖库和 natives 的下载任务会继承设置里的下载源', () => {
-  const gameDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-source-prop-'));
+  const gameDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aurostrand-source-prop-'));
   try {
     const config = {
       get(key) {

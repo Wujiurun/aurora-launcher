@@ -72,7 +72,7 @@ test('分片下载：本地 Range 服务器能拼出正确文件', async () => {
 
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const port = server.address().port;
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-seg-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aurostrand-seg-'));
   const dest = path.join(dir, 'file.bin');
   const sha1 = crypto.createHash('sha1').update(body).digest('hex');
 
@@ -103,7 +103,7 @@ test('服务器不支持 Range 时，分片下载要明确报错交给上层回�
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const port = server.address().port;
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-seg2-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aurostrand-seg2-'));
   try {
     net.downloadSlots.setCapacity(4);
     await assert.rejects(
@@ -140,7 +140,7 @@ test('连接池容量受并发设置约束，不会超发', async () => {
 // 少了这条，TaskPool 里所有 >1.5 MB 的对象（资源包里几十个 2~20 MB 的）每轮启动都会被重下，
 // 实测真机一次白下 78 个文件 / 279 MB —— 用户看到的就是「每次启动都在下载」。
 test('分片下载：本地已有且大小一致 → 跳过，不发任何请求', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-segskip-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aurostrand-segskip-'));
   const dest = path.join(dir, 'big.bin');
   const size = 4 * 1024 * 1024;
   fs.writeFileSync(dest, Buffer.alloc(size, 7));

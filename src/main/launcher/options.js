@@ -61,7 +61,9 @@ async function ensureGameLanguage(gameDir, lang = DEFAULT_LANG) {
   }
 
   await fsp.mkdir(gameDir, { recursive: true });
-  await fsp.writeFile(file, withLang(text, lang), 'utf8');
+  const tmp = `${file}.${process.pid}.tmp`;
+  await fsp.writeFile(tmp, withLang(text, lang), 'utf8');
+  await fsp.rename(tmp, file);
   return { changed: true, lang, current, reason: existed ? 'flipped' : 'created' };
 }
 

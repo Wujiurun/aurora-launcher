@@ -23,7 +23,7 @@ const AdmZip = require('adm-zip');
 const { Installer } = require('../src/main/launcher/installer');
 
 function makeFixture() {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-natives-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'aurostrand-natives-'));
   const gameDir = path.join(root, 'mc');
   const libsDir = path.join(gameDir, 'libraries');
   const versionsDir = path.join(gameDir, 'versions');

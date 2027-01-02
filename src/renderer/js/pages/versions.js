@@ -32,6 +32,8 @@ export function renderVersions(ctx) {
         : ''
     }
 
+    <div class="instance-panel" id="instance-panel" hidden></div>
+
     ${
       versions.length
         ? `<div class="toolbar">
@@ -146,6 +148,52 @@ export function mountVersions(root, ctx) {
     }
   });
 
+  // 整合包实例列表：同一版本可挂多个实例，这里切换当前使用哪个
+  const instPanel = root.querySelector('#instance-panel');
+  const paintInstances = async () => {
+    if (!instPanel) return;
+    let res = null;
+    try {
+      res = await ctx.api.app.instanceList();
+    } catch {
+      res = null;
+    }
+    const list = res?.list || [];
+    instPanel.hidden = !list.length;
+    if (!list.length) {
+      instPanel.innerHTML = '';
+      return;
+    }
+    instPanel.innerHTML =
+      `<div class="instance-panel-head">整合包实例（${list.length}）<span class="hint">同一版本可挂多个实例，点「使用」切换当前实例</span></div>` +
+      list
+        .map(
+          (x) => `<div class="instance-row${x.current ? ' current' : ''}">
+            <div class="instance-main">
+              <div class="instance-name">${esc(x.label)}${x.current ? ' <span class="badge">当前使用</span>' : ''}</div>
+              <div class="instance-sub">${esc(x.versionId || '-')} · <span class="mono">${esc(x.dir)}</span></div>
+            </div>
+            <button class="btn btn-sm" data-inst-use="${esc(x.dir)}"${x.current ? ' disabled' : ''}>${x.current ? '使用中' : '使用'}</button>
+          </div>`
+        )
+        .join('');
+  };
+  paintInstances();
+  instPanel?.addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-inst-use]');
+    if (!btn) return;
+    try {
+      const res = await ctx.api.app.useInstance(btn.dataset.instUse);
+      toast(`已切换到实例：${res.versionId}`, 'success');
+      ctx.state.instanceGameDirs = null;
+      ctx.state.selectedVersionId = res.versionId;
+      await ctx.refreshVersions();
+      ctx.render();
+    } catch (err) {
+      toast(err.message, 'error', 6000);
+    }
+  });
+
   // 独立目录（整合包隔离）状态
   if (!ctx.state.instanceGameDirs) {
     ctx.api.app
@@ -218,7 +266,7 @@ export function mountVersions(root, ctx) {
         .then(() => toast(`${id} 文件检查完成`, 'success'))
         .catch((err) => toast(err.message, 'error', 6000));
     } else if (act === 'delete') {
-      const ok = await confirmDialog('删除版本', `确定删除「${id}」吗？版本文件会被移到回收站，存档和 Mod 不受影响。`, {
+      const ok = await confirmDialog('删除版本', `确定删除「${id}」吗？版本文件会被移到回收站；存档、Mod 和隔离实例目录会保留，重装同版本后可继续使用。`, {
         confirmText: '删除',
         danger: true,
       });

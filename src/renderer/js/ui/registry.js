@@ -6,7 +6,7 @@
  *   2）搜索栏 —— label / en / keywords / 拼音 全部参与匹配；
  *   3）面板窗口 —— kind:'panel' 的条目会在独立窗口里打开（系统状态 / 软件日志 / 软件状态）。
  *
- * 这里只放纯数据 + 纯函数，不碰 DOM，也不碰 window.aurora，
+ * 这里只放纯数据 + 纯函数，不碰 DOM，也不碰 window.aurostrand，
  * 好让 test/ 下的 node 测试直接 import 来验搜索行为。
  */
 
@@ -164,7 +164,7 @@ export const ITEMS = [
     panel: 'trace',
     icon: 'zap',
     desc: '最近一次 Minecraft 运行的输出日志，实时跟随（实例 logs）',
-    keywords: ['游戏日志', 'game log', 'minecraft', 'latest.log', 'aurora', '实时', '日志', '独立窗口'],
+    keywords: ['游戏日志', 'game log', 'minecraft', 'latest.log', 'aurostrand', '实时', '日志', '独立窗口'],
   },
   {
     id: 'panel-app',

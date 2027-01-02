@@ -303,13 +303,32 @@ class JavaManager {
     // 找到 bin 的上一级，作为 JRE 根目录
     let root = path.dirname(path.dirname(javaExe));
     const target = this.runtimeDir(major);
-    await rmrf(target);
+    const prev = `${target}.old-${process.pid}`;
+    await rmrf(prev).catch(() => {});
+    let hadPrev = false;
+    try {
+      if (await pathExists(target)) {
+        await fsp.rename(target, prev);
+        hadPrev = true;
+      }
+    } catch {
+      hadPrev = false;
+    }
     await ensureDir(path.dirname(target));
     try {
-      await fsp.rename(root, target);
-    } catch {
-      await fsp.cp(root, target, { recursive: true });
+      try {
+        await fsp.rename(root, target);
+      } catch {
+        await fsp.cp(root, target, { recursive: true });
+      }
+    } catch (e) {
+      if (hadPrev) {
+        await rmrf(target).catch(() => {});
+        await fsp.rename(prev, target).catch(() => {});
+      }
+      throw e;
     }
+    if (hadPrev) await rmrf(prev).catch(() => {});
     await rmrf(extractDir);
     await rmrf(zipPath);
     if (onProgress) onProgress({ phase: 'java', percent: 100, label: `Java ${major} 准备完成` });

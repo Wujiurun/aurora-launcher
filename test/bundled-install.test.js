@@ -7,14 +7,14 @@ const bundled = require('../src/main/launcher/bundled.js');
 test('winQuoteArg 只给需要保护的参数加引号', () => {
   assert.equal(bundled.winQuoteArg('C:\\ZeroTier\\ZeroTierOne.msi'), 'C:\\ZeroTier\\ZeroTierOne.msi');
   assert.equal(
-    bundled.winQuoteArg('C:\\Program Files\\aurora-mc-launcher\\ZeroTierOne.msi'),
-    '"C:\\Program Files\\aurora-mc-launcher\\ZeroTierOne.msi"'
+    bundled.winQuoteArg('C:\\Program Files\\aurostrand\\ZeroTierOne.msi'),
+    '"C:\\Program Files\\aurostrand\\ZeroTierOne.msi"'
   );
   assert.equal(bundled.winQuoteArg(''), '""');
 });
 
 test('ZeroTier 安装脚本把带空格的 MSI 路径整体引用，并作为单个 ArgumentList 传入', () => {
-  const target = 'C:\\Program Files\\aurora-mc-launcher\\resources\\app.asar.unpacked\\tools\\zerotier\\ZeroTierOne.msi';
+  const target = 'C:\\Program Files\\aurostrand\\resources\\app.asar.unpacked\\tools\\zerotier\\ZeroTierOne.msi';
   const script = bundled.buildInstallScript('zerotier', target);
 
   assert.ok(
@@ -34,7 +34,7 @@ test('无空格路径仍保持可读的原样参数', () => {
 });
 
 test('普通 exe 安装包仍直接用提权进程启动', () => {
-  const target = 'C:\\Program Files\\aurora-mc-launcher\\resources\\app.asar.unpacked\\tools\\tailscale\\tailscale-setup.exe';
+  const target = 'C:\\Program Files\\aurostrand\\resources\\app.asar.unpacked\\tools\\tailscale\\tailscale-setup.exe';
   const script = bundled.buildInstallScript('tailscale', target);
   assert.ok(script.includes(`-FilePath '${target}'`));
   assert.ok(!script.includes('-ArgumentList'));

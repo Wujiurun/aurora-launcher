@@ -1,12 +1,12 @@
 {
-  "name": "aurora-mc-launcher",
-  "productName": "极光启动器",
-  "version": "1.0.0",
-  "description": "Aurora Launcher —— 一个能下载、能启动、能联机、能语音的 Minecraft Java 版启动器",
+  "name": "aurostrand",
+  "productName": "Aurostrand",
+  "version": "1.0.1",
+  "description": "Aurostrand —— 一个能下载、能启动、能联机、能语音的 Minecraft Java 版启动器",
   "main": "src/main/index.js",
   "author": {
-    "name": "Aurora Launcher Contributors",
-    "email": "aurora-launcher@users.noreply.github.com"
+    "name": "Aurostrand Contributors",
+    "email": "aurostrand@users.noreply.github.com"
   },
   "license": "GPL-3.0-only",
   "private": true,
@@ -31,8 +31,8 @@
     "electron-builder": "^26.15.3"
   },
   "build": {
-    "appId": "cn.aurora.mclauncher",
-    "productName": "极光启动器",
+    "appId": "dev.aurostrand.launcher",
+    "productName": "Aurostrand",
     "directories": {
       "output": "release"
     },
@@ -105,14 +105,16 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "极光启动器",
-      "uninstallDisplayName": "极光启动器 ${version}",
+      "shortcutName": "Aurostrand",
+      "uninstallDisplayName": "Aurostrand ${version}",
       "deleteAppDataOnUninstall": false,
-      "artifactName": "AuroraLauncher-Setup-${version}.exe",
-      "include": "build/installer.nsh"
+      "artifactName": "Aurostrand-Setup-${version}.exe",
+      "include": "build/installer.nsh",
+      "installerSidebar": "build/installerSidebar.bmp"
     },
     "portable": {
-      "artifactName": "AuroraLauncher-${version}-portable.exe"
+      "artifactName": "Aurostrand-${version}-portable.exe",
+      "splashImage": "build/portableSplash.bmp"
     },
     "linux": {
       "target": [
@@ -150,7 +152,7 @@
       ]
     },
     "deb": {
-      "maintainer": "Aurora Launcher Contributors <aurora-launcher@users.noreply.github.com>",
+      "maintainer": "Aurostrand Contributors <aurostrand@users.noreply.github.com>",
       "depends": [
         "libgtk-3-0",
         "libnss3",
@@ -159,6 +161,6 @@
       ]
     }
   },
-  "homepage": "https://github.com/aurora-launcher/aurora-launcher",
-  "desktopName": "aurora-launcher.desktop"
+  "homepage": "https://github.com/Wujiurun/aurostrand",
+  "desktopName": "aurostrand.desktop"
 }

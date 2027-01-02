@@ -27,7 +27,7 @@ const MODE = args.find((a) => a.startsWith('--mode='))?.split('=')[1] || (args.i
 const KEEP = args.includes('--keep');
 const DISPLAY = process.env.DISPLAY || ':97';
 const CDP_PORT = Number(process.env.CDP_PORT || 9334);
-const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-panels-'));
+const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'aurostrand-panels-'));
 const OUT_DIR = path.join(ROOT, 'docs', 'screenshots');
 const LOG_MARK = 'UI-PANEL-CHECK launcherlog-marker-ONLY-IN-SOFTWARE-LOG';
 const GAME_MARK = 'UI-PANEL-CHECK gamelog-marker-ONLY-IN-GAME-LOG';
@@ -130,8 +130,8 @@ async function main() {
     await sleep(1200);
   }
 
-  const electronBin = path.join(ROOT, 'release', 'linux-unpacked', 'aurora-mc-launcher');
-  const devElectron = process.env.AURORA_ELECTRON || '/TASK/1/shared/tools/electron-44.10.2-linux-x64/electron';
+  const electronBin = path.join(ROOT, 'release', 'linux-unpacked', 'aurostrand');
+  const devElectron = process.env.AUROSTRAND_ELECTRON || '/TASK/1/shared/tools/electron-44.10.2-linux-x64/electron';
   const bin = MODE === 'dev' ? devElectron : electronBin;
   if (!fs.existsSync(bin)) {
     console.error(`[x] 找不到 ${bin}（先 npm run dist:linux:dir）`);
@@ -154,9 +154,9 @@ async function main() {
   const env = {
     ...process.env,
     DISPLAY,
-    AURORA_DISABLE_GPU: '1',
-    AURORA_LOCAL_DIR: path.join(TMP, 'local'),
-    AURORA_DATA_DIR: path.join(TMP, 'data'),
+    AUROSTRAND_DISABLE_GPU: '1',
+    AUROSTRAND_LOCAL_DIR: path.join(TMP, 'local'),
+    AUROSTRAND_DATA_DIR: path.join(TMP, 'data'),
   };
   const noOcclusion = [
     '--disable-features=CalculateNativeWinOcclusion,WebContentsOcclusion',
@@ -237,7 +237,7 @@ async function main() {
       if (r === 'clicked') clicked += 1;
       await sleep(500);
     }
-    const openList = await evaluate(deck.webSocketDebuggerUrl, `window.aurora.panels.list().then((v) => JSON.stringify(v))`);
+    const openList = await evaluate(deck.webSocketDebuggerUrl, `window.aurostrand.panels.list().then((v) => JSON.stringify(v))`);
     const open = (() => {
       try {
         return JSON.parse(openList || '[]');
@@ -255,14 +255,14 @@ async function main() {
     let wins = [];
     const winDeadline = Date.now() + 20000;
     const want = [
-      ['main', /极光启动器 · DECK/],
-      ['status', /^系统状态 · 极光启动器/],
-      ['tele', /^进程遥测 · 极光启动器/],
-      ['logs', /^软件日志 · 极光启动器/],
-      ['trace', /^游戏日志 · 极光启动器/],
+      ['main', /Aurostrand · DECK/],
+      ['status', /^系统状态 · Aurostrand/],
+      ['tele', /^进程遥测 · Aurostrand/],
+      ['logs', /^软件日志 · Aurostrand/],
+      ['trace', /^游戏日志 · Aurostrand/],
     ];
     while (Date.now() < winDeadline) {
-      wins = listWindows().filter((w) => /极光启动器/.test(w.title));
+      wins = listWindows().filter((w) => /Aurostrand/.test(w.title));
       const titles = wins.map((w) => w.title);
       if (want.every(([, re]) => titles.some((t) => re.test(t)))) break;
       await sleep(400);
@@ -302,9 +302,9 @@ async function main() {
       );
       return JSON.parse(raw || '{}');
     };
-    const statsJson = await evaluate(deck.webSocketDebuggerUrl, `window.aurora.diagnostics.stats().then((v) => JSON.stringify(v))`);
+    const statsJson = await evaluate(deck.webSocketDebuggerUrl, `window.aurostrand.diagnostics.stats().then((v) => JSON.stringify(v))`);
     const stats = JSON.parse(statsJson || '{}');
-    const metricsJson = await evaluate(deck.webSocketDebuggerUrl, `window.aurora.diagnostics.appMetrics().then((v) => JSON.stringify(v))`);
+    const metricsJson = await evaluate(deck.webSocketDebuggerUrl, `window.aurostrand.diagnostics.appMetrics().then((v) => JSON.stringify(v))`);
     const metrics = JSON.parse(metricsJson || '[]');
 
     /* 独立整机采样：CPU 2 秒平均、内存、网速 */
@@ -418,10 +418,10 @@ async function main() {
       return /Map State:\s*(\w+)/.exec(res.out)?.[1] || 'unknown';
     };
     const wantShot = [
-      ['status', /^系统状态 · 极光启动器/, 'panels-status-latest.png'],
-      ['tele', /^进程遥测 · 极光启动器/, 'panels-tele-latest.png'],
-      ['logs', /^软件日志 · 极光启动器/, 'panels-logs-latest.png'],
-      ['trace', /^游戏日志 · 极光启动器/, 'panels-trace-latest.png'],
+      ['status', /^系统状态 · Aurostrand/, 'panels-status-latest.png'],
+      ['tele', /^进程遥测 · Aurostrand/, 'panels-tele-latest.png'],
+      ['logs', /^软件日志 · Aurostrand/, 'panels-logs-latest.png'],
+      ['trace', /^游戏日志 · Aurostrand/, 'panels-trace-latest.png'],
     ];
     for (const [label, re, file] of wantShot) {
       const w = wins.find((x) => re.test(x.title));

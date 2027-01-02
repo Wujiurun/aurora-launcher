@@ -97,7 +97,7 @@ test('分片下载走「302 → 206 节点」：逐字节一致、sha1 正确、
     });
     res.end(data.subarray(from, to + 1));
   });
-  const dest = path.join(os.tmpdir(), `aurora-302-206-${process.pid}.bin`);
+  const dest = path.join(os.tmpdir(), `aurostrand-302-206-${process.pid}.bin`);
   try {
     const result = await net.downloadFileSegmented(`${base}/download`, dest, {
       sha1,

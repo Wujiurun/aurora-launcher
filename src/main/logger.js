@@ -5,6 +5,16 @@ const path = require('path');
 const { EventEmitter } = require('events');
 const { LOG_DIR } = require('./paths');
 
+// 以管道方式启动（开发/自动化/父进程关闭了 stdout）时，console 写入会变成 EPIPE。
+// 日志不该让主进程崩掉：吞掉 stdout/stderr 的异步错误，写入也做同步保护。
+for (const stream of [process.stdout, process.stderr]) {
+  try {
+    stream?.on?.('error', () => {});
+  } catch {
+    /* ignore */
+  }
+}
+
 class Logger extends EventEmitter {
   constructor() {
     super();
@@ -25,6 +35,7 @@ class Logger extends EventEmitter {
         /* 文件还不存在 */
       }
       this.stream = fs.createWriteStream(this.file, { flags: 'a' });
+      this.stream.on('error', () => {});
     } catch {
       this.stream = null;
     }
@@ -32,10 +43,20 @@ class Logger extends EventEmitter {
 
   log(level, message, meta) {
     const line = `[${new Date().toISOString()}] [${level.toUpperCase()}] ${message}${meta ? ` ${safeJson(meta)}` : ''}`;
-    if (this.stream) this.stream.write(line + '\n');
-    if (level === 'error') console.error(line);
-    else if (level === 'warn') console.warn(line);
-    else console.log(line);
+    if (this.stream) {
+      try {
+        this.stream.write(line + '\n');
+      } catch {
+        /* 日志文件不可写时不能影响主流程 */
+      }
+    }
+    try {
+      if (level === 'error') console.error(line);
+      else if (level === 'warn') console.warn(line);
+      else console.log(line);
+    } catch {
+      /* stdout 管道断开（EPIPE）不影响启动器运行 */
+    }
     this.emit('line', { level, message, meta, line, time: Date.now() });
   }
 

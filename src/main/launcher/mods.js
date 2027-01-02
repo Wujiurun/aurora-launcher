@@ -228,19 +228,27 @@ class ModManager {
     if (!(await pathExists(full))) throw new Error('Mod 不存在');
     if (enabled && file.toLowerCase().endsWith('.disabled')) {
       const target = full.slice(0, -'.disabled'.length);
+      if (await pathExists(target)) {
+        const aside = `${target}.conflict-${Date.now()}`;
+        await fsp.rename(target, aside);
+      }
       await fsp.rename(full, target);
       return path.basename(target);
     }
     if (!enabled && !file.toLowerCase().endsWith('.disabled')) {
       const target = `${full}.disabled`;
+      if (await pathExists(target)) {
+        const aside = `${target}.conflict-${Date.now()}`;
+        await fsp.rename(target, aside);
+      }
       await fsp.rename(full, target);
       return path.basename(target);
     }
     return file;
   }
 
-  async remove(file) {
-    const full = this.modPath(file);
+  async remove(file, versionId) {
+    const full = this.modPath(file, versionId);
     if (!(await pathExists(full))) throw new Error('Mod 不存在');
     if (this.shell?.trashItem) await this.shell.trashItem(full);
     else await fsp.rm(full, { force: true });
@@ -299,11 +307,9 @@ class ModManager {
     let name = base.toLowerCase().endsWith('.jar') ? base : `${base}.jar`;
     // 同一项目旧版本直接替换
     const index = (await readJson(indexFile, { files: {} })) || { files: {} };
+    const oldFiles = [];
     for (const [oldFile, meta] of Object.entries(index.files || {})) {
-      if (meta.projectId === projectId && oldFile !== name) {
-        await fsp.rm(path.join(modsDir, oldFile), { force: true }).catch(() => {});
-        delete index.files[oldFile];
-      }
+      if (meta.projectId === projectId) oldFiles.push(oldFile);
     }
     if (await pathExists(path.join(modsDir, name))) {
       name = uniqueName(modsDir, name.replace(/\.jar$/i, ''), '.jar');
@@ -321,7 +327,14 @@ class ModManager {
       title: version.name || projectId,
       installedAt: Date.now(),
     };
+    // 新文件下载并校验成功后才删旧文件；下载失败时旧 Mod 还在。
+    for (const oldFile of oldFiles) {
+      if (oldFile !== name) delete index.files[oldFile];
+    }
     await writeJsonAtomic(indexFile, index);
+    for (const oldFile of oldFiles) {
+      if (oldFile !== name) await fsp.rm(path.join(modsDir, oldFile), { force: true }).catch(() => {});
+    }
     this.logger.info(`安装 Mod：${version.name || projectId} -> ${name}`);
     const installedFiles = [name];
 

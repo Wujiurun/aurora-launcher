@@ -2,6 +2,7 @@ node_modules/
 release/
 release-*/
 .vmlab/
+_vmlab/
 .minecraft/
 data/
 reports/
@@ -10,3 +11,6 @@ reports/
 .dsh/
 .idea/
 .src-backup-*/
+.test-backup-*/
+.build-backup-*/
+.rename-backup-*/

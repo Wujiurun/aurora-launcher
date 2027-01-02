@@ -9,11 +9,11 @@
  *
  * 用法（必须用**目标用户自己的** HOME 与数据根，否则会写进别人的配置里）：
  *   HOME=/home/wujiurun XDG_CONFIG_HOME=/home/wujiurun/.config \
- *   AURORA_LOCAL_DIR=/home/wujiurun/.config/aurora-launcher \
- *   AURORA_DATA_DIR=/home/wujiurun/.local/share/aurora-launcher/data \
+ *   AUROSTRAND_LOCAL_DIR=/home/wujiurun/.config/aurostrand \
+ *   AUROSTRAND_DATA_DIR=/home/wujiurun/.local/share/aurostrand/data \
  *   node tools/import-modpack.mjs "/path/to/pack.mrpack"
- * （AURORA_DATA_DIR 是打包版的数据根；不设 AURORA_LOCAL_DIR 时，若用户打包版
- *  配置已在 ~/.config/aurora-launcher/config.json，会自动对齐它，避免写进工程 data/。）
+ * （AUROSTRAND_DATA_DIR 是打包版的数据根；不设 AUROSTRAND_LOCAL_DIR 时，若用户打包版
+ *  配置已在 ~/.config/aurostrand/config.json，会自动对齐它，避免写进工程 data/。）
  *
  * 退出码：0 成功；1 失败；2 用法错。
  */
@@ -24,12 +24,12 @@ import { createRequire } from 'node:module';
 
 // 本脚本用普通 node 跑，paths.js 会认为自己是「开发模式」：配置目录默认取工程 data/，
 // gameDir 因此会变成工程里的 .minecraft，而不是打包版用的用户配置目录。
-// 目标用户的打包版配置存在且没显式给 AURORA_LOCAL_DIR 时，默认对齐打包版的配置目录。
-if (!process.env.AURORA_LOCAL_DIR) {
+// 目标用户的打包版配置存在且没显式给 AUROSTRAND_LOCAL_DIR 时，默认对齐打包版的配置目录。
+if (!process.env.AUROSTRAND_LOCAL_DIR) {
   const configHome = process.env.XDG_CONFIG_HOME || path.join(process.env.HOME || os.homedir(), '.config');
-  const userLocalDir = path.join(configHome, 'aurora-launcher');
+  const userLocalDir = path.join(configHome, 'aurostrand');
   if (fs.existsSync(path.join(userLocalDir, 'config.json'))) {
-    process.env.AURORA_LOCAL_DIR = userLocalDir;
+    process.env.AUROSTRAND_LOCAL_DIR = userLocalDir;
   }
 }
 

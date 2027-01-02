@@ -192,7 +192,10 @@ async function installVersion(kind, mcVersion, loaderVersion = '') {
       render();
     }
   } catch (e) {
-    toast(e.message, 'error', 8000);
+    state.install = null;
+    updateChrome();
+    updateDownloadPanel();
+    toast(e.message, e.message === '已取消' ? 'info' : 'error', 8000);
     hideInstallDockSoon();
   }
 }
@@ -211,7 +214,7 @@ function updateChrome() {
   const config = state.config;
   if (!config) return;
   const selected = getSelected();
-  document.getElementById('side-version').textContent = info?.version || '1.0.0';
+  document.getElementById('side-version').textContent = info?.version || '1.0.1';
   const user = document.getElementById('user-card');
   if (user) {
     const account = config.accounts?.find((a) => a.id === config.selectedAccountId) || config.accounts?.[0];
@@ -290,7 +293,7 @@ async function probeNetwork() {
   try {
     state.netProbe = await api.net.probe();
     try {
-      localStorage.setItem('aurora.netProbe', JSON.stringify(state.netProbe));
+      localStorage.setItem('aurostrand.netProbe', JSON.stringify(state.netProbe));
     } catch {
       /* ignore */
     }
@@ -376,15 +379,53 @@ function doRender() {
   }
   updateChrome();
 }
+let lastInstallLabel = '';
+let dlDetailLines = [];
+function appendInstallDetail(line) {
+  const text = String(line || '').trim();
+  if (!text) return;
+  const el = document.getElementById('install-detail');
+  if (!el) return;
+  el.hidden = false;
+  el.closest('.install-dock')?.classList.add('has-detail');
+  el.textContent = `${el.textContent ? `${el.textContent}\n` : ''}[${new Date().toLocaleTimeString('zh-CN', { hour12: false })}] ${text}`.slice(-6000);
+  el.scrollTop = el.scrollHeight;
+}
+function setDlDetail(lines) {
+  dlDetailLines = (lines || []).slice(-80);
+  const el = document.getElementById('dl-detail');
+  if (!el) return;
+  el.hidden = dlDetailLines.length === 0;
+  el.textContent = dlDetailLines.join('\n');
+  el.scrollTop = el.scrollHeight;
+}
+function appendDlDetail(line) {
+  const text = String(line || '').trim();
+  if (!text) return;
+  setDlDetail([...dlDetailLines, `[${new Date().toLocaleTimeString('zh-CN', { hour12: false })}] ${text}`]);
+}
 function showInstallDock(data) {
   const dock = document.getElementById('install-dock');
   if (!dock) return;
   dock.hidden = false;
+  lastInstallLabel = '';
+  const detail = document.getElementById('install-detail');
+  if (detail) {
+    detail.textContent = '';
+    detail.hidden = true;
+  }
+  dock.classList.remove('has-detail');
   document.getElementById('install-title').textContent =
     data.kind === 'repair' ? `补全 ${data.mcVersion} 的文件` : `安装 ${data.mcVersion}${data.kind !== 'vanilla' ? ` · ${loaderName(data.kind)}` : ''}`;
   document.getElementById('install-percent').textContent = '0%';
   document.getElementById('install-fill').style.width = '0%';
   document.getElementById('install-sub').textContent = '准备中…';
+  const cancel = document.getElementById('install-cancel');
+  if (cancel) {
+    cancel.hidden = !data || data.kind === 'java';
+    cancel.disabled = false;
+    cancel.textContent = '取消';
+  }
 }
 function updateInstallDock(p) {
   const dock = document.getElementById('install-dock');
@@ -393,6 +434,10 @@ function updateInstallDock(p) {
   document.getElementById('install-percent').textContent = `${percent.toFixed(0)}%`;
   document.getElementById('install-fill').style.width = `${percent}%`;
   document.getElementById('install-sub').textContent = p.label || '';
+  if (p.label && p.label !== lastInstallLabel) {
+    lastInstallLabel = p.label;
+    appendInstallDetail(p.label);
+  }
 }
 function hideInstallDockSoon(delay = 900) {
   setTimeout(() => {
@@ -571,7 +616,7 @@ function updateDownloadPanel() {
   document.getElementById('dl-conn').textContent = `并发 ${stats.active || 0}`;
   document.getElementById('dl-speed').textContent = `${fmtBytes(speed)}/s`;
 }
-window.__auroraDemoDownload = () => {
+window.__aurostrandDemoDownload = () => {
   const G = 1024 ** 3;
   const demoFiles = [
     ['client-1.20.1.jar', 1.4, 0.55],
@@ -669,6 +714,23 @@ function bindGlobalUi() {
   });
 }
 function bindEvents() {
+  document.getElementById('install-cancel')?.addEventListener('click', async () => {
+    const btn = document.getElementById('install-cancel');
+    if (!state.install || !btn) return;
+    btn.disabled = true;
+    btn.textContent = '取消中…';
+    try {
+      const res = await api.versions.cancelInstall?.();
+      if (!res || !res.cancelled) {
+        btn.disabled = false;
+        btn.textContent = '取消';
+      }
+    } catch (e) {
+      btn.disabled = false;
+      btn.textContent = '取消';
+      toast(e.message, 'error');
+    }
+  });
   api.download.onStats((stats) => {
     state.downloadStats = stats;
     if (stats.active > 0) showDlPanel();
@@ -682,8 +744,10 @@ function bindEvents() {
     state.dlTaskName = `整合包 · ${p.label || '导入中'}`;
     state.dlPercent = Number(p.percent) || state.dlPercent || 0;
     showDlPanel();
+    if ((Number(p.percent) || 0) <= 2) setDlDetail([]);
+    if (p.label) appendDlDetail(`${Math.round(Number(p.percent) || 0)}% ${p.label}`);
     updateDownloadPanel();
-    if (p.phase === 'done') hideDlPanelSoon(2200);
+    if (p.phase === 'done') hideDlPanelSoon(4500);
   });
   api.versions.onStarted((data) => {
     state.install = data;
@@ -702,15 +766,24 @@ function bindEvents() {
     updateDownloadPanel();
   });
   api.versions.onLog((entry) => {
-    if (entry?.line) console.log('[install]', entry.line);
+    if (entry?.line) {
+      console.log('[install]', entry.line);
+      appendInstallDetail(entry.line);
+    }
   });
   api.versions.onDone(async (data) => {
     state.install = null;
     state.dlPercent = 100;
+    const cancelBtn = document.getElementById('install-cancel');
+    if (cancelBtn) {
+      cancelBtn.hidden = true;
+      cancelBtn.disabled = false;
+      cancelBtn.textContent = '取消';
+    }
     updateInstallDock({ percent: 100, label: '安装完成' });
     updateDownloadPanel();
-    hideInstallDockSoon(1200);
-    hideDlPanelSoon(1600);
+    hideInstallDockSoon(4500);
+    hideDlPanelSoon(4500);
     await refreshVersions();
     await refreshLatest();
     if (data?.id) {
@@ -723,6 +796,23 @@ function bindEvents() {
     }
     updateChrome();
     render();
+  });
+  // 安装/修复失败或被取消：主进程会发 install:error。之前没有这个事件，
+  // 失败后渲染层的 state.install 永远不清，顶栏会一直卡在「下载中」。
+  api.versions.onError?.((data) => {
+    state.install = null;
+    state.dlPercent = 0;
+    const cancelBtn = document.getElementById('install-cancel');
+    if (cancelBtn) {
+      cancelBtn.hidden = true;
+      cancelBtn.disabled = false;
+      cancelBtn.textContent = '取消';
+    }
+    updateInstallDock({ percent: 0, label: data?.cancelled ? '已取消' : '任务失败' });
+    updateChrome();
+    updateDownloadPanel();
+    hideInstallDockSoon(data?.cancelled ? 1400 : 2200);
+    hideDlPanelSoon(1600);
   });
   api.launch.onState((s) => {
     state.launchState = s;
@@ -780,7 +870,7 @@ async function boot() {
   bindEvents();
   document.getElementById('net-pill')?.addEventListener('click', () => probeNetwork());
   try {
-    const cached = localStorage.getItem('aurora.netProbe');
+    const cached = localStorage.getItem('aurostrand.netProbe');
     if (cached) state.netProbe = JSON.parse(cached);
   } catch {
     /* ignore */
@@ -789,7 +879,7 @@ async function boot() {
   setInterval(probeNetwork, 30000);
   state.route = routeFromHash();
   const loading = document.getElementById('page');
-  loading.innerHTML = `<div class="page" style="display:grid;place-items:center;min-height:60vh"><div style="text-align:center"><div class="spinner" style="width:28px;height:28px;border-width:3px;margin:0 auto 14px"></div><div style="color:var(--muted);font-size:12px">正在加载极光启动器…</div></div></div>`;
+  loading.innerHTML = `<div class="page" style="display:grid;place-items:center;min-height:60vh"><div style="text-align:center"><div class="spinner" style="width:28px;height:28px;border-width:3px;margin:0 auto 14px"></div><div style="color:var(--muted);font-size:12px">正在加载 Aurostrand…</div></div></div>`;
   try {
     const [info, config, versions] = await Promise.all([api.app.info(), api.config.get(), api.versions.list()]);
     state.info = info;

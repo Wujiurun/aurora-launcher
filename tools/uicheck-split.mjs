@@ -27,7 +27,7 @@ const MODE = args.find((a) => a.startsWith('--mode='))?.split('=')[1] || (args.i
 const KEEP = args.includes('--keep');
 const DISPLAY = process.env.DISPLAY || ':96';
 const CDP_PORT = Number(process.env.CDP_PORT || 9333);
-const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-split-'));
+const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'aurostrand-split-'));
 const OUT_DIR = path.join(ROOT, 'docs', 'screenshots');
 
 function sleep(ms) {
@@ -115,8 +115,8 @@ async function main() {
     await sleep(1200);
   }
 
-  const electronBin = path.join(ROOT, 'release', 'linux-unpacked', 'aurora-mc-launcher');
-  const devElectron = process.env.AURORA_ELECTRON || '/TASK/1/shared/tools/electron-44.10.2-linux-x64/electron';
+  const electronBin = path.join(ROOT, 'release', 'linux-unpacked', 'aurostrand');
+  const devElectron = process.env.AUROSTRAND_ELECTRON || '/TASK/1/shared/tools/electron-44.10.2-linux-x64/electron';
   const bin = MODE === 'dev' ? devElectron : electronBin;
   if (!fs.existsSync(bin)) {
     console.error(`[x] 找不到 ${bin}（先 npm run dist:linux:dir）`);
@@ -126,9 +126,9 @@ async function main() {
   const env = {
     ...process.env,
     DISPLAY,
-    AURORA_DISABLE_GPU: '1',
-    AURORA_LOCAL_DIR: path.join(TMP, 'local'),
-    AURORA_DATA_DIR: path.join(TMP, 'data'),
+    AUROSTRAND_DISABLE_GPU: '1',
+    AUROSTRAND_LOCAL_DIR: path.join(TMP, 'local'),
+    AUROSTRAND_DATA_DIR: path.join(TMP, 'data'),
   };
   // 验收时要给每个窗单独截图：被遮挡的窗 Chromium 会停止重绘，截出来只有半张。
   // 这两个 feature 关掉遮挡节流（只在这个验收进程里加，不影响正常使用）。
@@ -181,7 +181,7 @@ async function main() {
 
     note('进程在', alive(app.pid), `pid=${app.pid}`);
 
-    const before = listWindows().filter((w) => /极光启动器/.test(w.title));
+    const before = listWindows().filter((w) => /Aurostrand/.test(w.title));
     note('起始只有主窗', before.length === 1, before.map((w) => w.title).join(' | '));
 
     // 真点按钮：遥测 / 日志流
@@ -198,21 +198,21 @@ async function main() {
     note('点了「遥测」「日志流」两个按钮', click?.result?.value === 'clicked', String(click?.result?.value));
 
     // 等三个窗口都在、且标题都「稳定」：
-    // 窗口刚建出来时标题还是 panel.html 里的默认值（「面板 · 极光启动器」），
+    // 窗口刚建出来时标题还是 panel.html 里的默认值（「面板 · Aurostrand」），
     // 要等渲染进程 boot() 把 document.title 改写成「遥测 · …」/「日志流 · …」才算数。
     let wins = [];
     const winDeadline = Date.now() + 20000;
     while (Date.now() < winDeadline) {
-      wins = listWindows().filter((w) => /极光启动器/.test(w.title));
+      wins = listWindows().filter((w) => /Aurostrand/.test(w.title));
       const t = wins.map((w) => w.title);
       const ready =
-        t.some((x) => /极光启动器 · DECK/.test(x)) && t.some((x) => /^进程遥测/.test(x)) && t.some((x) => /^游戏日志/.test(x));
+        t.some((x) => /Aurostrand · DECK/.test(x)) && t.some((x) => /^进程遥测/.test(x)) && t.some((x) => /^游戏日志/.test(x));
       if (ready) break;
       await sleep(400);
     }
 
     const titles = wins.map((w) => w.title);
-    const hasMain = titles.some((t) => /极光启动器 · DECK/.test(t));
+    const hasMain = titles.some((t) => /Aurostrand · DECK/.test(t));
     const hasTele = titles.some((t) => /^进程遥测/.test(t));
     const hasTrace = titles.some((t) => /^游戏日志/.test(t));
 
@@ -249,7 +249,7 @@ async function main() {
     };
     const pick = (re) => wins.find((w) => re.test(w.title)) || null;
     const targets = [
-      ['main', /极光启动器 · DECK/, 'split-main-latest.png'],
+      ['main', /Aurostrand · DECK/, 'split-main-latest.png'],
       ['tele', /^进程遥测/, 'split-tele-latest.png'],
       ['trace', /^游戏日志/, 'split-trace-latest.png'],
     ];

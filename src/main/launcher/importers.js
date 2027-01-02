@@ -13,6 +13,7 @@ const fs = require('fs');
 const fsp = fs.promises;
 const path = require('path');
 const { ensureDir, pathExists, safeFileName, uniqueName } = require('../util/fs');
+const { isSafeVersionId } = require('../util/version-id');
 
 const AREAS = [
   { key: 'versions', label: '版本' },
@@ -21,8 +22,6 @@ const AREAS = [
   { key: 'shaderpacks', label: '光影' },
   { key: 'saves', label: '存档' },
 ];
-
-const VERSION_ID = /^[A-Za-z0-9._-]+$/;
 
 function areaLabel(key) {
   return AREAS.find((a) => a.key === key)?.label || key;
@@ -37,7 +36,7 @@ async function countVersionDirs(dir) {
   }
   let n = 0;
   for (const entry of entries) {
-    if (entry.isDirectory() && VERSION_ID.test(entry.name)) n += 1;
+    if (entry.isDirectory() && isSafeVersionId(entry.name)) n += 1;
   }
   return n;
 }
@@ -90,7 +89,7 @@ async function copyVersions(sourceDir, targetGameDir) {
     return { copied, skipped };
   }
   for (const entry of entries) {
-    if (!entry.isDirectory() || !VERSION_ID.test(entry.name)) continue;
+    if (!entry.isDirectory() || !isSafeVersionId(entry.name)) continue;
     if (await pathExists(path.join(destDir, entry.name))) {
       skipped += 1;
       continue;

@@ -8,7 +8,7 @@ const path = require('path');
 const { AssetManager, kindInfo, cleanFileName, projectTypeFor, pickVersionFile } = require('../src/main/launcher/assets');
 
 function makeManager() {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-assets-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'aurostrand-assets-'));
   const gameDir = path.join(root, 'game');
   fs.mkdirSync(gameDir, { recursive: true });
   const config = { get: () => gameDir };
@@ -67,7 +67,7 @@ test('Modrinth 项目类型映射与版本文件选择', () => {
 });
 
 test('隔离版本的资源包落在实例目录', async () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-assets-instance-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'aurostrand-assets-instance-'));
   const gameDir = path.join(root, 'game');
   const instance = path.join(root, 'instances', 'pack');
   fs.mkdirSync(gameDir, { recursive: true });

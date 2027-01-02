@@ -17,11 +17,14 @@ export function renderHome(ctx) {
     <section class="hero">
       <div class="hero-inner">
         <div class="hero-content">
-          <div class="eyebrow"><span class="dot"></span>AURORA LAUNCHER · JAVA EDITION</div>
+          <div class="eyebrow"><span class="dot"></span>AUROSTRAND · JAVA EDITION</div>
           <h1>把世界，<span class="thin">点亮。</span></h1>
           <p class="hero-desc">
             版本、Mod、存档、资源包都在一处；局域网发现与直连、独立语音窗口、
             实时遥测与日志流。装得下日常，也扛得住折腾。
+          </p>
+          <p class="hero-note">
+            PCL2 停止更新之后，我们做了一个新的启动器，想把「打开就能玩」这件事接着做下去——它是 PCL2 的精神续作，与 PCL2 原作者没有关系。
           </p>
           <div class="hero-actions">
             ${
@@ -116,7 +119,7 @@ export function renderHome(ctx) {
                         )}</span>${esc(entry.line)}</div>`
                     )
                     .join('')
-                : `<div class="log-line sys"><span class="t">--:--:--</span>极光启动器已就绪。</div>
+                : `<div class="log-line sys"><span class="t">--:--:--</span>Aurostrand 已就绪。</div>
                    <div class="log-line"><span class="t">--:--:--</span>安装一个版本，或在“下载中心”里挑一个整合包。</div>
                    <div class="log-line"><span class="t">--:--:--</span>局域网世界会自动出现在“联机”页。</div>`
             }
@@ -207,7 +210,7 @@ export function renderHome(ctx) {
         </div>
 
         <div class="panel voice-cta">
-          <h3>${icon('mic')}极光语音</h3>
+          <h3>${icon('mic')}Aurostrand 语音</h3>
           <p>独立窗口、不占游戏画面。局域网或虚拟局域网内直连，最多 10 人，边挖矿边聊天。</p>
           <button class="btn btn-sm btn-primary" data-action="open-voice">${icon('mic')}打开语音窗口</button>
           ${

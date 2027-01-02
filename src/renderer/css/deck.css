@@ -1288,8 +1288,10 @@
   letter-spacing: 0.01em;
 }
 
-.deck-stage .hero-cube {
-  filter: saturate(0.85) hue-rotate(-18deg) drop-shadow(0 0 34px rgba(62, 242, 179, 0.28));
+/* 注意：filter 会强制压平 preserve-3d（正方体退化成一张平面网格），
+   所以光晕加在外层 .hero-art 上，色调过滤放在各个面上。 */
+.deck-stage .hero-art {
+  filter: drop-shadow(0 0 34px rgba(62, 242, 179, 0.28));
 }
 
 .deck-stage .btn,
@@ -1367,7 +1369,7 @@
   background-size: 21px 21px !important;
   border: 1px solid rgba(62, 242, 179, 0.5);
   box-shadow: inset 0 0 26px rgba(62, 242, 179, 0.14);
-  filter: none !important;
+  filter: saturate(0.85) hue-rotate(-18deg) !important;
   backdrop-filter: blur(0.5px);
 }
 

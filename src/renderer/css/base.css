@@ -97,7 +97,7 @@ svg {
   flex: none;
 }
 
-.bg-aurora {
+.bg-aurostrand {
   position: fixed;
   inset: 0;
   pointer-events: none;
@@ -903,6 +903,11 @@ mark {
   animation: dock-in 0.25s ease;
 }
 
+.install-dock.has-detail {
+  width: 460px;
+  max-width: calc(100vw - 48px);
+}
+
 @keyframes dock-in {
   from {
     opacity: 0;
@@ -919,6 +924,35 @@ mark {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+}
+
+.install-dock-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.install-cancel {
+  appearance: none;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--muted);
+  border-radius: 7px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.install-cancel:hover:not(:disabled) {
+  color: #ff9b8a;
+  border-color: rgba(255, 155, 138, 0.45);
+}
+
+.install-cancel:disabled {
+  opacity: 0.55;
+  cursor: default;
 }
 
 .install-dock-title {
@@ -965,6 +999,20 @@ mark {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.install-dock-detail {
+  margin: 8px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  max-height: 118px;
+  overflow: auto;
+  font-family: var(--mono);
+  font-size: 10px;
+  line-height: 1.55;
+  color: var(--muted);
+  white-space: pre-wrap;
+  word-break: break-all;
 }
 
 .toast-root {

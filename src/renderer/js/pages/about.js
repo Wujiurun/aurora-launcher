@@ -72,19 +72,19 @@ export function renderAbout(ctx) {
     <div class="about-hero panel">
       <div class="about-mark">${icon('layers')}</div>
       <div class="about-text">
-        <h2>极光启动器 <span class="hint">Aurora Launcher</span></h2>
+        <h2>Aurostrand <span class="hint">把世界，点亮。</span></h2>
         <div class="about-meta">
-          <span class="badge">版本 ${esc(info.version || '1.0.0')}</span>
+          <span class="badge">版本 ${esc(info.version || '1.0.1')}</span>
           <span class="badge">Electron ${esc(String(info.electron || '').split('.')[0] || '-')}</span>
           <span class="badge">Node ${esc(String(info.node || '').split('.')[0] || '-')}</span>
           <span class="badge">Chromium ${esc(String(info.chrome || '').split('.')[0] || '-')}</span>
         </div>
         <p class="hint" style="margin-top:10px">
-          本项目自身以 MIT 协议发布，不公开发行，仅在本机与同学之间使用。
+          本项目自身以 GNU GPL v3（GPL-3.0-only）开源发布，源码：https://github.com/Wujiurun/aurostrand 。
           下面列出随包分发的第三方组件及其协议；协议原文随安装包一起放在 <span class="mono">LICENSES/</span> 目录。
         </p>
         <p class="hint" style="margin-top:6px">
-          PCL2 停止更新之后，我们做了一个新的启动器，想把「打开就能玩」这件事接着做下去——它不是 PCL2 的续作，与 PCL2 原作者也没有关系。
+          PCL2 停止更新之后，我们做了一个新的启动器，想把「打开就能玩」这件事接着做下去——它是 PCL2 的精神续作，与 PCL2 原作者没有关系。
         </p>
       </div>
     </div>

@@ -13,8 +13,11 @@ const MAX_WORLDS = 200;
 const EMIT_INTERVAL = 400;
 
 // ---- 主动广播（开联机后每 5 秒播一次自己的状态）----
-const BEACON_PREFIX = '[AURORA]';
-const BEACON_SUFFIX = '[/AURORA]';
+const BEACON_PREFIX = '[AUROSTRAND]';
+const BEACON_SUFFIX = '[/AUROSTRAND]';
+// 旧版（极光启动器）的广播前缀：接收时新旧都认，避免新旧版本互相扫不到；发送统一用新前缀。
+const LEGACY_BEACON_PREFIX = '[AURORA]';
+const LEGACY_BEACON_SUFFIX = '[/AURORA]';
 const BEACON_INTERVAL = 5000;
 const SESSION_TTL = 16000;
 const MAX_SESSIONS = 100;
@@ -141,12 +144,18 @@ function encodeBeacon(payload = {}) {
 
 function parseBeacon(text) {
   const raw = String(text || '');
-  if (!raw.startsWith(BEACON_PREFIX)) return null;
-  const end = raw.indexOf(BEACON_SUFFIX, BEACON_PREFIX.length);
+  let prefix = BEACON_PREFIX;
+  let suffix = BEACON_SUFFIX;
+  if (!raw.startsWith(prefix)) {
+    if (!raw.startsWith(LEGACY_BEACON_PREFIX)) return null;
+    prefix = LEGACY_BEACON_PREFIX;
+    suffix = LEGACY_BEACON_SUFFIX;
+  }
+  const end = raw.indexOf(suffix, prefix.length);
   if (end < 0) return null;
   let data;
   try {
-    data = JSON.parse(raw.slice(BEACON_PREFIX.length, end));
+    data = JSON.parse(raw.slice(prefix.length, end));
   } catch {
     return null;
   }

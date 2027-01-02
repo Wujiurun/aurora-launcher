@@ -20,10 +20,16 @@ const {
 const { fetchJson, downloadFile, TaskPool } = require('../util/net');
 const { detect: detectAria2, createEngine: createAria2Engine } = require('./aria2');
 const { evaluateRules, OS_NAME, ARCH } = require('./rules');
+const { isSafeVersionId } = require('../util/version-id');
 
 const FABRIC_META = 'https://meta.fabricmc.net/v2';
 const FORGE_PROMOS = 'https://files.minecraftforge.net/net/minecraftforge/forge/promotions_slim.json';
 const NEOFORGE_VERSIONS = 'https://maven.neoforged.net/api/maven/versions/releases/net/neoforged/neoforge';
+
+/** 可取消的安装任务：每一段耗时操作前后都检查一次，并把它传给下载器。 */
+function throwIfAborted(signal) {
+  if (signal?.aborted) throw new Error('已取消');
+}
 
 function javaMajorForMc(mcVersion) {
   const m = /^1\.(\d+)(?:\.(\d+))?/.exec(mcVersion || '');
@@ -39,7 +45,9 @@ function javaMajorForMc(mcVersion) {
 
 function nativeClassifier(lib) {
   if (!lib.natives) return null;
-  let value = lib.natives[`natives-${OS_NAME}`];
+  // 官方 1.12 及更早的版本清单里键名是 `windows` / `linux` / `osx`；
+  // 有些第三方清单则写成 `natives-windows` 这种带前缀的，两种都认。
+  let value = lib.natives[OS_NAME] || lib.natives[`natives-${OS_NAME}`];
   if (!value) return null;
   const bits = ARCH === 'x86_64' ? '64' : ARCH === 'arm64' ? 'arm64' : '32';
   value = value.replace('${arch}', bits);
@@ -135,8 +143,9 @@ class Installer extends EventEmitter {
     this.emit('progress', data);
   }
 
-  async installVanilla(id, { force = false } = {}) {
-    if (!/^[A-Za-z0-9._-]+$/.test(id)) throw new Error('版本名不合法');
+  async installVanilla(id, { force = false, signal = null } = {}) {
+    if (!isSafeVersionId(id)) throw new Error('版本名不合法');
+    throwIfAborted(signal);
     this.progress({ phase: 'meta', percent: 0, label: `正在获取 ${id} 的版本信息…` });
     const json = await this.versions.getRemoteJson(id);
     if (!json.downloads?.client) throw new Error(`版本 ${id} 没有客户端下载信息`);
@@ -163,6 +172,7 @@ class Installer extends EventEmitter {
       sha1: client.sha1,
       size: client.size,
       source,
+      signal,
       verifyExisting: true,
       onProgress: (p) => {
         const percent = p.total ? 3 + (p.received / p.total) * 7 : 5;
@@ -174,11 +184,13 @@ class Installer extends EventEmitter {
       },
     });
 
-    await this.ensureReady(id);
+    throwIfAborted(signal);
+    await this.ensureReady(id, { signal });
     return id;
   }
 
-  async installFabric(mcId, { loaderVersion = '', force = false } = {}) {
+  async installFabric(mcId, { loaderVersion = '', force = false, signal = null } = {}) {
+    throwIfAborted(signal);
     this.progress({ phase: 'meta', percent: 0, label: `正在查询 Fabric Loader（${mcId}）…` });
     let loader = loaderVersion;
     if (!loader) {
@@ -198,10 +210,14 @@ class Installer extends EventEmitter {
 
     if (!(await this.versions.isInstalled(mcId))) {
       this.logger.info(`安装 Fabric 前先安装原版 ${mcId}`);
-      await this.installVanilla(mcId);
+      await this.installVanilla(mcId, { signal });
     } else {
-      await this.ensureReady(mcId).catch((e) => this.logger.warn(`原版 ${mcId} 检查失败：${e.message}`));
+      await this.ensureReady(mcId, { signal }).catch((e) => {
+        if (signal?.aborted) throw e;
+        this.logger.warn(`原版 ${mcId} 检查失败：${e.message}`);
+      });
     }
+    throwIfAborted(signal);
 
     const dir = this.versions.versionDir(id);
     await ensureDir(dir);
@@ -213,12 +229,13 @@ class Installer extends EventEmitter {
       installedAt: Date.now(),
     });
 
-    await this.ensureReady(id);
+    await this.ensureReady(id, { signal });
     this.progress({ phase: 'done', percent: 100, label: `Fabric ${loader} 安装完成` });
     return id;
   }
 
-  async installForge(mcId, { loaderVersion = '', force = false } = {}) {
+  async installForge(mcId, { loaderVersion = '', force = false, signal = null } = {}) {
+    throwIfAborted(signal);
     this.progress({ phase: 'meta', percent: 0, label: `正在查询 Forge（${mcId}）…` });
     let forgeVersion = loaderVersion;
     if (!forgeVersion) {
@@ -229,8 +246,9 @@ class Installer extends EventEmitter {
     }
 
     if (!(await this.versions.isInstalled(mcId))) {
-      await this.installVanilla(mcId);
+      await this.installVanilla(mcId, { signal });
     }
+    throwIfAborted(signal);
     const vanilla = await this.versions.resolve(mcId);
     const javaInfo = await this.java.ensure(vanilla.javaVersion?.majorVersion || javaMajorForMc(mcId), {
       onProgress: (p) => this.progress(p),
@@ -249,6 +267,7 @@ class Installer extends EventEmitter {
       try {
         await downloadFile(url, installerPath, {
           source: this.config.get('downloadSource'),
+          signal,
           onProgress: (p) => {
             const percent = p.total ? 4 + (p.received / p.total) * 16 : 10;
             this.progress({ phase: 'forge', percent, label: `下载 Forge 安装器 · ${formatBytes(p.received)}` });
@@ -262,10 +281,12 @@ class Installer extends EventEmitter {
     }
     if (!downloaded) throw new Error(`Forge 安装器下载失败：${lastErr?.message || '未知错误'}`);
 
+    throwIfAborted(signal);
     this.progress({ phase: 'forge', percent: 22, label: '正在运行 Forge 安装器（可能需要几分钟）…' });
     await ensureDir(this.librariesDir);
     await this._ensureLauncherProfiles();
-    const code = await this._runForgeInstaller(javaInfo.path, installerPath, mcId);
+    const code = await this._runForgeInstaller(javaInfo.path, installerPath, mcId, signal);
+    throwIfAborted(signal);
     if (code !== 0) throw new Error(`Forge 安装器退出码 ${code}，请查看日志`);
 
     // 找到安装器写出来的版本目录
@@ -290,7 +311,7 @@ class Installer extends EventEmitter {
       mcVersion: mcId,
       installedAt: Date.now(),
     });
-    await this.ensureReady(id);
+    await this.ensureReady(id, { signal });
     this.progress({ phase: 'done', percent: 100, label: `Forge ${forgeVersion} 安装完成` });
     return id;
   }
@@ -313,9 +334,13 @@ class Installer extends EventEmitter {
     });
   }
 
-  _runForgeInstaller(javaExe, installer, mcId) {
+  _runForgeInstaller(javaExe, installer, mcId, signal = null) {
     const { spawn } = require('child_process');
     return new Promise((resolve, reject) => {
+      if (signal?.aborted) {
+        reject(new Error('已取消'));
+        return;
+      }
       const args = ['-jar', installer, '--installClient', this.gameDir];
       this.logger.info(`运行 Forge 安装器：${javaExe} ${args.join(' ')}`);
       const child = spawn(javaExe, args, {
@@ -345,14 +370,27 @@ class Installer extends EventEmitter {
       child.stdout.on('data', onData);
       child.stderr.on('data', onData);
       child.on('error', reject);
-      child.on('close', (code) => resolve(code ?? 1));
+      const onAbort = () => {
+        try {
+          child.kill();
+        } catch {
+          /* ignore */
+        }
+      };
+      signal?.addEventListener('abort', onAbort, { once: true });
+      child.on('close', (code) => {
+        signal?.removeEventListener('abort', onAbort);
+        if (signal?.aborted) reject(new Error('已取消'));
+        else resolve(code ?? 1);
+      });
     });
   }
 
   /**
    * 补全一个已安装版本所需的全部文件（client jar / libraries / assets / natives / log config）。
    */
-  async ensureReady(id, { force = false } = {}) {
+  async ensureReady(id, { force = false, signal = null } = {}) {
+    throwIfAborted(signal);
     const resolved = await this.versions.resolve(id);
     await ensureDir(this.versions.versionDir(id));
     await ensureDir(this.librariesDir);
@@ -365,11 +403,12 @@ class Installer extends EventEmitter {
         resolved.clientJarId,
         `${resolved.clientJarId}.jar`
       );
-      this.progress({ phase: 'client', percent: 2, label: '检查客户端主文件…' });
+    this.progress({ phase: 'client', percent: 2, label: '正在寻找本机客户端主文件…' });
       await downloadFile(resolved.downloads.client.url, jarPath, {
         sha1: resolved.downloads.client.sha1,
         size: resolved.downloads.client.size,
         source: this.config.get('downloadSource'),
+        signal,
         verifyExisting: force,
         onProgress: (p) => {
           const percent = p.total ? 2 + (p.received / p.total) * 6 : 4;
@@ -382,8 +421,9 @@ class Installer extends EventEmitter {
 
     // 2. 库文件 + natives
     const downloadSource = this.config.get('downloadSource') || 'auto';
-    const { jobs, natives } = this._collectLibraries(resolved, downloadSource);
-    this.progress({ phase: 'libraries', percent: 10, label: `检查 ${jobs.length} 个库文件…` });
+    const { jobs, natives } = this._collectLibraries(resolved, downloadSource, signal);
+    throwIfAborted(signal);
+    this.progress({ phase: 'libraries', percent: 10, label: `正在寻找本机 ${jobs.length} 个库文件…` });
     const pool = new TaskPool(this.config.get('downloadConcurrency'), {
       aria2: await this.downloadEngine(),
     });
@@ -400,13 +440,15 @@ class Installer extends EventEmitter {
         },
       });
     }
+    throwIfAborted(signal);
     if (natives.length) {
       this.progress({ phase: 'natives', percent: 54, label: '解压本地库…' });
       await this._extractNatives(id, natives);
     }
 
     // 3. 资源文件
-    await this._ensureAssets(resolved, downloadSource);
+    await this._ensureAssets(resolved, downloadSource, signal);
+    throwIfAborted(signal);
 
     // 4. 日志配置
     if (resolved.logging?.client?.file) {
@@ -416,7 +458,11 @@ class Installer extends EventEmitter {
         sha1: resolved.logging.client.file.sha1,
         size: resolved.logging.client.file.size,
         source: this.config.get('downloadSource'),
-      }).catch((e) => this.logger.warn(`日志配置下载失败：${e.message}`));
+        signal,
+      }).catch((e) => {
+        if (signal?.aborted) throw e;
+        this.logger.warn(`日志配置下载失败：${e.message}`);
+      });
     }
 
     await this.versions.writeMeta(id, { lastReadyAt: Date.now() });
@@ -424,7 +470,7 @@ class Installer extends EventEmitter {
     return resolved;
   }
 
-  _collectLibraries(resolved, source = this.config.get('downloadSource') || 'auto') {
+  _collectLibraries(resolved, source = this.config.get('downloadSource') || 'auto', signal = null) {
     const jobs = [];
     const natives = [];
     const features = { has_custom_resolution: true, has_quick_plays_support: true };
@@ -440,7 +486,11 @@ class Installer extends EventEmitter {
         const base = lib.url || 'https://libraries.minecraft.net/';
         url = base.replace(/\/?$/, '/') + relPath.replace(/\\/g, '/');
       }
-      if (!seen.has(relPath)) {
+      // 有些官方库只有 natives classifiers、没有主 jar（例如 1.8~1.12 的
+      // net.java.jinput:jinput-platform:2.0.5）。这时不能按 Maven 坐标去拼
+      // jinput-platform-2.0.5.jar —— 官方源上根本没有这个文件（404 BlobNotFound）。
+      const classifierOnly = !artifact && Boolean(lib.downloads?.classifiers) && !lib.url;
+      if (!classifierOnly && !seen.has(relPath)) {
         seen.add(relPath);
         jobs.push({
           url,
@@ -448,6 +498,7 @@ class Installer extends EventEmitter {
           sha1: artifact?.sha1 || null,
           size: artifact?.size || null,
           source,
+          signal,
         });
       }
       if (classifier) {
@@ -465,6 +516,7 @@ class Installer extends EventEmitter {
             sha1: nativeArtifact?.sha1 || null,
             size: nativeArtifact?.size || null,
             source,
+            signal,
           });
         }
         natives.push({ path: nativePath, extract: lib.extract || {} });
@@ -523,7 +575,8 @@ class Installer extends EventEmitter {
     await writeJsonAtomic(stampFile, { stamp, at: Date.now(), libraries: natives.length, files: written.files, bytes: written.bytes });
   }
 
-  async _ensureAssets(resolved, source = this.config.get('downloadSource') || 'auto') {
+  async _ensureAssets(resolved, source = this.config.get('downloadSource') || 'auto', signal = null) {
+    throwIfAborted(signal);
     const indexInfo = resolved.assetIndex;
     if (!indexInfo?.id || !indexInfo?.url) return;
     const indexDir = path.join(this.assetsDir, 'indexes');
@@ -534,6 +587,7 @@ class Installer extends EventEmitter {
       sha1: indexInfo.sha1,
       size: indexInfo.size,
       source,
+      signal,
     });
     const index = await readJson(indexFile, null);
     if (!index || !index.objects) throw new Error('资源索引损坏');
@@ -550,13 +604,14 @@ class Installer extends EventEmitter {
         sha1: obj.hash,
         size: obj.size,
         source,
+        signal,
         _name: name,
       });
     }
     this.progress({
       phase: 'assets',
       percent: 58,
-      label: `检查 ${jobs.length} 个游戏资源（${formatBytes(totalBytes)}）…`,
+        label: `正在寻找本机 ${jobs.length} 个游戏资源（${formatBytes(totalBytes)}）…`,
     });
     const pool = new TaskPool(this.config.get('downloadConcurrency'), {
       aria2: await this.downloadEngine(),
@@ -574,6 +629,7 @@ class Installer extends EventEmitter {
         },
       });
     }
+    throwIfAborted(signal);
 
     // 老版本需要把资源平铺到 virtual/ 或 resources/
     if (index.virtual || index.map_to_resources) {

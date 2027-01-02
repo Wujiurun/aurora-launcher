@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# 极光启动器 · Linux 启动入口（桌面快捷方式指向这里，不直接指 Electron 二进制）
+# Aurostrand · Linux 启动入口（桌面快捷方式指向这里，不直接指 Electron 二进制）
 #
 # 做三件事：
 #   1) 找到打包产物（release/linux-unpacked，跑 npm run dist:linux:dir 就会生成）
 #   2) chrome-sandbox 没有 setuid 时自动加 --no-sandbox，免得非 root 用户直接起不来
-#   3) 无 GPU / 远程桌面场景可用 AURORA_DISABLE_GPU=1 切软件渲染
+#   3) 无 GPU / 远程桌面场景可用 AUROSTRAND_DISABLE_GPU=1 切软件渲染
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-APP="${AURORA_APP:-$ROOT/release/linux-unpacked/aurora-mc-launcher}"
+APP="${AUROSTRAND_APP:-$ROOT/release/linux-unpacked/aurostrand}"
 
 if [ ! -x "$APP" ]; then
   echo "找不到打包产物：$APP" >&2

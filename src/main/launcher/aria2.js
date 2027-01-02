@@ -213,7 +213,7 @@ function buildArgs({ inputFile, concurrency = 16 }) {
     '--connect-timeout=20',
     '--timeout=30',
     '--max-file-not-found=2',
-    '--user-agent=AuroraLauncher/1.0 (Minecraft Java Edition launcher)',
+    '--user-agent=Aurostrand/1.0 (Minecraft Java Edition launcher)',
   ];
 }
 
@@ -267,7 +267,7 @@ async function downloadWithAria2(tasks, { exePath, concurrency = 16, onProgress 
   }
   if (!pending.length) return result;
 
-  const workDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'aurora-aria2-'));
+  const workDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'aurostrand-aria2-'));
   const inputFile = path.join(workDir, 'input.txt');
   // aria2 只负责加速：每个任务先把下载源/测速/自定义源解析成镜像候选，再喂给 aria2。
   // 候选顺序与内置下载引擎一致，最多取前 6 个，避免 input-file 过长。

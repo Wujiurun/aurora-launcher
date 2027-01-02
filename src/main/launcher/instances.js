@@ -10,6 +10,7 @@
  */
 
 const path = require('path');
+const { isSafeVersionId } = require('../util/version-id');
 
 function resolveGameDir(config, versionId) {
   const map = config.get('instanceGameDirs') || {};
@@ -41,9 +42,14 @@ function instancePath(dataRoot, name) {
   return path.join(dataRoot, 'instances', slugify(name));
 }
 
+/** 自定义实例根目录下的实例目录：<instancesDir>/<slug> */
+function instanceDir(instancesRoot, name) {
+  return path.join(instancesRoot, slugify(name));
+}
+
 function setInstance(config, versionId, dir) {
   const id = String(versionId || '');
-  if (!/^[A-Za-z0-9._-]+$/.test(id)) throw new Error('版本名不合法');
+  if (!isSafeVersionId(id)) throw new Error('版本名不合法');
   if (!dir || !path.isAbsolute(String(dir))) throw new Error('实例目录必须是绝对路径');
   config.update((data) => {
     data.instanceGameDirs = { ...(data.instanceGameDirs || {}), [id]: path.resolve(dir) };
@@ -60,4 +66,4 @@ function removeInstance(config, versionId) {
   return true;
 }
 
-module.exports = { resolveGameDir, isIsolated, slugify, instancePath, setInstance, removeInstance };
+module.exports = { resolveGameDir, isIsolated, slugify, instancePath, instanceDir, setInstance, removeInstance };

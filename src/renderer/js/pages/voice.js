@@ -18,7 +18,7 @@ export function renderVoice(ctx) {
 
     <section class="voice-hero">
       <div>
-        <div class="eyebrow" style="border-color:rgba(188,140,255,.28);background:rgba(188,140,255,.08);color:#d9b8ff"><span class="dot" style="background:#bc8cff;box-shadow:0 0 10px #bc8cff"></span>AURORA VOICE</div>
+        <div class="eyebrow" style="border-color:rgba(188,140,255,.28);background:rgba(188,140,255,.08);color:#d9b8ff"><span class="dot" style="background:#bc8cff;box-shadow:0 0 10px #bc8cff"></span>AUROSTRAND VOICE</div>
         <h1>边挖矿，边聊天。</h1>
         <p>
           语音在单独的窗口里运行，不占游戏画面，也不用在游戏里打字。房主开一个房间，

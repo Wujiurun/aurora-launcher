@@ -39,7 +39,7 @@ test('解析状态 JSON：版本/MOTD/在线数', () => {
   const json = JSON.stringify({
     version: { name: '1.21.4', protocol: 769 },
     players: { online: 3, max: 20, sample: [{ name: 'Steve' }, { name: 'Alex' }] },
-    description: { text: '§a极光服', extra: [{ text: ' · 欢迎' }] },
+    description: { text: '§aAurostrand服', extra: [{ text: ' · 欢迎' }] },
   });
   const payload = Buffer.from(json, 'utf8');
   const body = Buffer.concat([Buffer.from([0x00]), d.encodeVarint(payload.length), payload]);
@@ -48,7 +48,7 @@ test('解析状态 JSON：版本/MOTD/在线数', () => {
   assert.strictEqual(parsed.version, '1.21.4');
   assert.strictEqual(parsed.players.online, 3);
   assert.deepStrictEqual(parsed.players.names, ['Steve', 'Alex']);
-  assert.ok(parsed.motd.includes('极光服'), parsed.motd);
+  assert.ok(parsed.motd.includes('Aurostrand服'), parsed.motd);
   assert.ok(!parsed.motd.includes('§'), '颜色码要剥掉');
 });
 

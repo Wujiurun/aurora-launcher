@@ -18,7 +18,7 @@ console.error(e);
 ipcRenderer.on(channel, listener);
 return () => ipcRenderer.removeListener(channel, listener);
 }
-contextBridge.exposeInMainWorld('aurora', {
+contextBridge.exposeInMainWorld('aurostrand', {
 app: {
 info: () => call('app:info'),
 paths: () => call('app:paths'),
@@ -28,6 +28,8 @@ restart: () => call('app:restart'),
 instanceStatus: () => call('instance:status'),
 chooseInstanceDir: (versionId) => call('instance:choose-dir', versionId),
 removeInstance: (versionId) => call('instance:remove', versionId),
+  instanceList: () => call('instance:list'),
+  useInstance: (dir) => call('instance:use', dir),
 openExternal: (url) => call('app:open-external', url),
 openFolder: (kind) => call('app:open-folder', kind),
   showItem: (target) => call('app:show-item', target),
@@ -49,6 +51,7 @@ list: () => call('versions:list'),
 latest: (force) => call('versions:latest', force),
 manifest: (force) => call('versions:manifest', force),
 install: (options) => call('versions:install', options),
+cancelInstall: () => call('versions:cancel'),
 remove: (id) => call('versions:remove', id),
 repair: (id) => call('versions:repair', id),
 openFolder: (id) => call('versions:open-folder', id),
@@ -56,6 +59,7 @@ meta: (id) => call('versions:meta', id),
 onProgress: (cb) => on('install:progress', cb),
 onStarted: (cb) => on('install:started', cb),
 onDone: (cb) => on('install:done', cb),
+onError: (cb) => on('install:error', cb),
 onLog: (cb) => on('install:log', cb),
 },
 launch: {

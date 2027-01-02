@@ -152,7 +152,7 @@ function createClient(base) {
 }
 
 function portFileFor(pid) {
-  return path.join(os.tmpdir(), `aurora-terracotta-${pid}.json`);
+  return path.join(os.tmpdir(), `aurostrand-terracotta-${pid}.json`);
 }
 
 function readPortFile(file) {
@@ -186,8 +186,10 @@ function clearRuntime() {
  * @returns {Promise<{ok:boolean, running:boolean, port?:number, meta?:object, error?:string, available:boolean}>}
  */
 async function start({ timeoutMs = 15000 } = {}) {
-  if (runtime.port && alive(runtime.child)) {
-    const probe = await getJson(`http://127.0.0.1:${runtime.port}/meta`, 1500).catch(() => null);
+  if (runtime.port && runtime.baseUrl) {
+    // Windows 版陶瓦会在写端口后派生工作进程并让启动它的子进程退出；
+    // 不能只看 runtime.child，必须用 HTTP /meta 判断服务是否还在。
+    const probe = await getJson(`${runtime.baseUrl}/meta`, 1500).catch(() => null);
     if (probe && probe.ok) return { ok: true, running: true, available: true, port: runtime.port, meta: runtime.meta };
     clearRuntime();
   }
@@ -215,7 +217,7 @@ async function start({ timeoutMs = 15000 } = {}) {
       // 表现就是「陶瓦没有在限定时间内就绪」。Windows 用 %TEMP% 本来按用户隔离，不动。
       const spawnEnv = { ...process.env };
       if (!platform.isWin) {
-        const isolate = path.join(process.env.XDG_RUNTIME_DIR || os.tmpdir(), `aurora-terracotta-${typeof process.getuid === 'function' ? process.getuid() : 'u'}`);
+        const isolate = path.join(process.env.XDG_RUNTIME_DIR || os.tmpdir(), `aurostrand-terracotta-${typeof process.getuid === 'function' ? process.getuid() : 'u'}`);
         try {
           fs.mkdirSync(isolate, { recursive: true, mode: 0o700 });
           spawnEnv.TMPDIR = isolate;
@@ -239,9 +241,10 @@ async function start({ timeoutMs = 15000 } = {}) {
     });
     child.on('exit', () => {
       if (runtime.child === child) {
-        runtime.port = 0;
-        runtime.baseUrl = '';
         runtime.child = null;
+        // 不在这里清 port/baseUrl：Windows 版陶瓦会 fork 出真正的工作进程，
+        // 最早启动的子进程会先退出（exit 0），但 HTTP API 仍然活着。
+        // 是否还活着由 status()/ensureStarted() 用 HTTP 探测决定。
       }
     });
     const deadline = Date.now() + timeoutMs;
@@ -297,7 +300,11 @@ async function start({ timeoutMs = 15000 } = {}) {
 }
 
 async function ensureStarted() {
-  if (runtime.port && alive(runtime.child)) return { ok: true };
+  if (runtime.port && runtime.baseUrl) {
+    const probe = await getJson(`${runtime.baseUrl}/meta`, 1500).catch(() => null);
+    if (probe && probe.ok) return { ok: true };
+    clearRuntime();
+  }
   return start();
 }
 
@@ -305,7 +312,7 @@ async function status() {
   const found = detect();
   const base = { available: found.available, path: found.path, info: INFO };
   if (!found.available) return { ...base, running: false, installHint: '把官方 terracotta 二进制放到 tools/terracotta/ 即可' };
-  if (!runtime.port || !runtime.child) return { ...base, running: false };
+  if (!runtime.port || !runtime.baseUrl) return { ...base, running: false };
   const res = await getJson(`http://127.0.0.1:${runtime.port}/state`, 2000);
   if (!res.ok) {
     return { ...base, running: alive(runtime.child), port: runtime.port, meta: runtime.meta, state: null, error: res.error || `HTTP ${res.status}` };
