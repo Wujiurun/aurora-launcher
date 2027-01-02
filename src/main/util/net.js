@@ -972,8 +972,29 @@ async function fetchJson(url, opts = {}) {
   // 以前只换一次源：JSON.parse 失败就直接报错，不会去试下一个候选。这里把「解析失败」也当成
   // 这个候选失败，按 candidates() 的顺序继续换源，全部失败才把最后一个错误抛出去。
   const source = opts.source || 'auto';
+  const urls = candidates(url, source);
+  // 元数据很小，但某个源挂起会拖到超时（实测 BMCLAPI 的版本 JSON 会 302 到不可达节点，
+  // 官方有时也慢）。并发请求所有候选、取第一个成功，避免 45 秒干等一个坏源。
+  if (opts.race) {
+    const timeout = Number(opts.timeout) || 20000;
+    try {
+      return await Promise.any(
+        urls.map(async (candidate) => {
+          const text = await fetchText(candidate, { ...opts, source: 'official', timeout });
+          try {
+            return JSON.parse(text);
+          } catch (e) {
+            throw new Error(`返回的不是有效 JSON：${url}（${e.message}）`);
+          }
+        })
+      );
+    } catch (e) {
+      const errs = Array.isArray(e?.errors) ? e.errors : [];
+      throw errs[errs.length - 1] || e;
+    }
+  }
   let lastErr = null;
-  for (const candidate of candidates(url, source)) {
+  for (const candidate of urls) {
     try {
       const text = await fetchText(candidate, { ...opts, source: 'official' });
       try {
@@ -991,7 +1012,11 @@ async function fetchJson(url, opts = {}) {
 /**
  * 带缓存地取 JSON。缓存新鲜就直接用；网络失败时回退到旧缓存。
  */
-async function fetchJsonCached(url, cachePath, { ttlMs = 10 * 60 * 1000, force = false, source = 'auto' } = {}) {
+async function fetchJsonCached(
+  url,
+  cachePath,
+  { ttlMs = 10 * 60 * 1000, force = false, source = 'auto', race = false, timeout } = {}
+) {
   let cached = null;
   try {
     const stat = await fsp.stat(cachePath);
@@ -1003,7 +1028,7 @@ async function fetchJsonCached(url, cachePath, { ttlMs = 10 * 60 * 1000, force =
     return cached.data;
   }
   try {
-    const data = await fetchJson(url, { source });
+    const data = await fetchJson(url, { source, race, timeout });
     await writeJsonAtomic(cachePath, data);
     return data;
   } catch (e) {

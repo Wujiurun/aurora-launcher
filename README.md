@@ -39,7 +39,7 @@ This is an independent project, not affiliated with or endorsed by PCL2, HMCL, M
 平台差异集中在 `src/main/platform.js`，其余模块只调它。Linux 上的具体改动、跑法与实测记录见
 [docs/LINUX.md](docs/LINUX.md)。
 
-Linux 产物（本轮在 Kali 上出的）：`release/Aurostrand-1.0.1.AppImage`、`release/aurostrand_1.0.1_amd64.deb`。
+Linux 产物（本轮在 Kali 上出的）：`release/Aurostrand-1.0.2.AppImage`、`release/aurostrand_1.0.2_amd64.deb`。
 
 ## 虚拟局域网（EasyTier）
 
@@ -114,7 +114,7 @@ npm test         # 单元测试（node:test，130 个用例）
 
 ```powershell
 npm run dist            # 安装包（推荐发给别人）：release/Aurostrand-Setup-1.0.1.exe
-npm run dist:portable   # 便携单文件：release/Aurostrand-1.0.1-portable.exe
+npm run dist:portable   # 便携单文件：release/Aurostrand-1.0.2-portable.exe
 npm run dist:all        # 两个都打
 npm run pack            # 只解包不压缩，release/win-unpacked/，调试用
 ```
@@ -123,7 +123,7 @@ npm run pack            # 只解包不压缩，release/win-unpacked/，调试用
   安装目录**默认优先非 C 盘**（D: / E: / F: 里第一个固定盘），也可以自己改；升级安装沿用原目录。
 - **便携版**：单文件，双击直接跑，不安装、不写注册表。
 - **Windows on ARM**：`electron-builder --config build/builder-arm64.json` 产出
-  `release-arm64/Aurostrand-1.0.1-portable-arm64.exe`（需把 build/builder-arm64.json 里的版本一起改）。内层应用是 ARM64
+  `release-arm64/Aurostrand-1.0.2-portable-arm64.exe`（需把 build/builder-arm64.json 里的版本一起改）。内层应用是 ARM64
   （PE machine = 0xAA64，已核对），外壳仍是 x86 自解压桩，在 Windows 11 Arm 上由系统 x86 模拟启动后再拉起原生 ARM64 进程。
   依赖只有 `ws` 与 `adm-zip`，都是纯 JS，没有需要重编的原生模块。
 

@@ -214,7 +214,7 @@ function updateChrome() {
   const config = state.config;
   if (!config) return;
   const selected = getSelected();
-  document.getElementById('side-version').textContent = info?.version || '1.0.1';
+  document.getElementById('side-version').textContent = info?.version || '1.0.2';
   const user = document.getElementById('user-card');
   if (user) {
     const account = config.accounts?.find((a) => a.id === config.selectedAccountId) || config.accounts?.[0];
@@ -457,6 +457,14 @@ let dlHideTimer = null;
 let dlPinned = false;
 const DL_SPARK_POINTS = 90;
 let dlSpeedHistory = [];
+
+function resetDownloadGauges() {
+  dlPctHigh = 0;
+  dlPctLastReceived = 0;
+  dlLastReceived = 0;
+  dlLitCells = 0;
+  dlSpeedHistory = [];
+}
 function pushSpeedSample(speed) {
   dlSpeedHistory.push(Math.max(0, Number(speed) || 0));
   if (dlSpeedHistory.length > DL_SPARK_POINTS) dlSpeedHistory.splice(0, dlSpeedHistory.length - DL_SPARK_POINTS);
@@ -744,7 +752,10 @@ function bindEvents() {
     state.dlTaskName = `整合包 · ${p.label || '导入中'}`;
     state.dlPercent = Number(p.percent) || state.dlPercent || 0;
     showDlPanel();
-    if ((Number(p.percent) || 0) <= 2) setDlDetail([]);
+    if ((Number(p.percent) || 0) <= 2) {
+      setDlDetail([]);
+      resetDownloadGauges();
+    }
     if (p.label) appendDlDetail(`${Math.round(Number(p.percent) || 0)}% ${p.label}`);
     updateDownloadPanel();
     if (p.phase === 'done') hideDlPanelSoon(4500);
@@ -753,6 +764,8 @@ function bindEvents() {
     state.install = data;
     state.dlTaskName = data.kind === 'repair' ? `补全 ${data.mcVersion}` : `安装 ${data.mcVersion}`;
     state.dlPercent = 0;
+    state.downloadStats = { active: 0, received: 0, total: 0, speed: 0 };
+    resetDownloadGauges();
     dlSpeedHistory = [];
     showDlPanel();
     updateDownloadPanel();

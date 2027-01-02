@@ -110,6 +110,8 @@ class VersionService {
     const data = await fetchJsonCached(entry.url, cache, {
       ttlMs: 24 * 60 * 60 * 1000,
       source: this.config.get('downloadSource'),
+      race: true,
+      timeout: 20000,
     });
     if (!data || !data.id) throw new Error(`版本 JSON 异常：${id}`);
     return data;

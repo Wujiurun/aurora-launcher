@@ -492,7 +492,7 @@ class ModpackManager {
       sourcePack: packEntries.length ? 'pack' : '',
       isolated: Boolean((this.config.get('instanceGameDirs') || {})[id]),
       exportedAt: new Date().toISOString(),
-      launcher: 'Aurostrand 1.0.1',
+      launcher: 'Aurostrand 1.0.2',
     };
     await fsp.writeFile(path.join(targetDir, 'aurora-full.json'), JSON.stringify(metadata, null, 2), 'utf8');
     progress({ phase: 'done', percent: 100, label: '完整环境导出完成' });

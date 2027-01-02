@@ -186,7 +186,7 @@ export function renderSettings(ctx) {
           <div class="setting-control"><button class="switch ${config?.autoCheckUpdate !== false ? 'on' : ''}" data-toggle="autoCheckUpdate"></button></div>
         </div>
         <div class="setting-row">
-          <div class="setting-label"><strong>当前版本</strong><span id="update-status">${esc(info?.version || '1.0.1')}</span></div>
+          <div class="setting-label"><strong>当前版本</strong><span id="update-status">${esc(info?.version || '1.0.2')}</span></div>
           <div class="setting-control"><div style="display:flex;gap:6px"><button class="btn btn-sm" data-action="check-update">检查更新</button><button class="btn btn-sm" data-action="download-update">下载</button><button class="btn btn-sm btn-primary" data-action="apply-update">安装</button></div></div>
         </div>
       </section>
@@ -238,7 +238,7 @@ export function renderSettings(ctx) {
         <h2>${icon('info')}关于</h2>
         <p class="card-desc">Aurostrand 是一个独立的 Minecraft Java 版启动器：下载、启动、联机、语音各自独立，配置都落在自己的数据目录里。PCL2 停止更新之后，我们做了一个新的启动器，想把「打开就能玩」这件事接着做下去——它是 PCL2 的精神续作，与 PCL2 原作者没有关系。</p>
         <div class="about-grid">
-          <div><span>启动器版本</span><span>${esc(info?.version || '1.0.1')}</span></div>
+          <div><span>启动器版本</span><span>${esc(info?.version || '1.0.2')}</span></div>
           <div><span>Electron</span><span>${esc(info?.electron || '—')}</span></div>
           <div><span>Chromium</span><span>${esc(info?.chrome || '—')}</span></div>
           <div><span>Node</span><span>${esc(info?.node || '—')}</span></div>
